@@ -8,3 +8,7 @@
 .daw-sessions/
 .daw-journal.jsonl
 # END DAW
+
+# Secrets — never commit real credentials (see .env.example for placeholders)
+.env
+
