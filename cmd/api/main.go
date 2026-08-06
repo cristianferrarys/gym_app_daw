@@ -1,16 +1,32 @@
 // Command api es el entrypoint del backend de GymApp.
 //
-// Bloque 1: boot mínimo — carga config, levanta el pool de conexiones a
-// Postgres, loguea éxito o fallo. El router HTTP se agrega en el Bloque 3.
+// Conecta config -> pool de DB -> repositorios -> services -> handlers ->
+// router -> middlewares -> http.ListenAndServe.
 package main
 
 import (
 	"context"
 	"log"
+	"net/http"
 	"time"
+
+	"golang.org/x/time/rate"
 
 	"github.com/gymapp/backend/internal/config"
 	"github.com/gymapp/backend/internal/database"
+	"github.com/gymapp/backend/internal/handlers"
+	"github.com/gymapp/backend/internal/middleware"
+	"github.com/gymapp/backend/internal/repository"
+	"github.com/gymapp/backend/internal/router"
+	"github.com/gymapp/backend/internal/services"
+)
+
+// rateLimitPerMinute y rateLimitBurst configuran el token bucket del
+// middleware de rate limiting (mitigación #1 del threat model FEAT-001):
+// 30 requests por minuto por IP sobre el grupo /api/v1.
+const (
+	rateLimitPerMinute = 30
+	rateLimitBurst     = 30
 )
 
 func main() {
@@ -31,4 +47,18 @@ func main() {
 	defer pool.Close()
 
 	log.Println("database connection established")
+
+	clienteRepo := repository.NewClienteRepository(pool)
+	pagoRepo := repository.NewPagoRepository(pool)
+	pagoService := services.NewPagoService(clienteRepo, pagoRepo)
+	pagoHandler := handlers.NewPagoHandler(pagoService)
+
+	rateLimiter := middleware.RateLimit(rate.Limit(float64(rateLimitPerMinute)/60.0), rateLimitBurst)
+	engine := router.New(pagoHandler, rateLimiter)
+
+	addr := ":" + cfg.APIPort
+	log.Printf("listening on %s", addr)
+	if err := http.ListenAndServe(addr, engine); err != nil {
+		log.Fatalf("server stopped: %v", err)
+	}
 }
