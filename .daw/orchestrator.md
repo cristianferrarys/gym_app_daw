@@ -287,7 +287,8 @@ any other section.
 - **Load:** `.daw/rules/code.instructions.md`, `.daw/rules/testing.instructions.md`,
   `.daw/rules/security.instructions.md`, `.daw/rules/validation-rules.instructions.md`
 - **Skills:** `/daw-validate-arch`, `/daw-test`, `/daw-security-sast`, `/daw-create-adr`,
-  `/daw-commit`, `/daw-self-check`, `/daw-status`
+  `/daw-commit`, `/daw-self-check`, `/daw-status`, `frontend-design` (guía de diseño visual del
+  proyecto, no un skill de DAW — aplica al implementar componentes de UI)
 - **Agents:** `daw-implementer`, `daw-module-verifier`, `daw-arch-auditor`, `daw-sec-auditor`
 - **Blocked:** modifying the PRD. Modifying specs. Committing before tests+SAST are green. PRs.
 - **Status line:** `💻 {TIER} · Implementing [3/5] · Block {n}/{total} | {ticket}: {title}`
