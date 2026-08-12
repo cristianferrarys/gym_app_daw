@@ -12,3 +12,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `GET /api/v1/socios/{codigo_acceso}/pagos`, paginado y aislado por socio — nunca ve pagos de
   otro socio (RF-10). Incluye el esquema inicial de `clientes`/`pagos` en PostgreSQL, seed
   idempotente, y la infraestructura Docker Compose del backend.
+
+### Changed
+
+- FEAT-002: reestructura el repo en `backend/` (Go) + `frontend/` (React, todavía no creado).
+  Todo el código Go, `go.mod`/`go.sum` y `db/` se movieron a `backend/` sin tocar lógica ni
+  tests; `docker-compose.yml` ajusta su build context a `./backend`. Se agrega
+  `backend/.dockerignore` como defensa en profundidad contra la fuga de `.env` a la imagen
+  Docker.

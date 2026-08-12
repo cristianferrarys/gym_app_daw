@@ -50,10 +50,12 @@ files and **propose the text for you to paste here**. You always confirm it.
 **DAW validates your code against this section** during the CODE phase, via `daw-validate-arch`.
 Leave it empty and that validation has nothing to compare against, so it stops being worth running.
 
-- **Folder structure:** Backend: `cmd/api` (entrypoint) + `internal/` con
-  `handlers`, `services` y `repository` separados por dominio (`accesos`,
-  `clientes`, `pagos`, `planes`, `ejercicios`, `rutinas`, `finanzas`). Frontend:
-  `src/features/<feature>/` con `components`, `hooks` y `api`.
+- **Folder structure:** Split de primer nivel en `backend/` (Go) y `frontend/`
+  (React, todavía no creado). Backend: `backend/cmd/api` (entrypoint) +
+  `backend/internal/` con `handlers`, `services` y `repository` separados por
+  dominio (`accesos`, `clientes`, `pagos`, `planes`, `ejercicios`, `rutinas`,
+  `finanzas`). Frontend: `frontend/src/features/<feature>/` con `components`,
+  `hooks` y `api`.
 - **Layer separation:** los handlers HTTP nunca acceden a la base de datos
   directo — siempre a través de un service, y el service a través de un
   repository. El frontend nunca habla con Postgres; solo consume la API REST
