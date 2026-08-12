@@ -25,3 +25,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   tests; `docker-compose.yml` ajusta su build context a `./backend`. Se agrega
   `backend/.dockerignore` como defensa en profundidad contra la fuga de `.env` a la imagen
   Docker.
+- FEAT-004: rediseño visual de la vista de historial de pagos con CSS Modules (sin dependencias
+  nuevas). Agrega `frontend/src/styles/tokens.css` como sistema de diseño compartido (paleta,
+  tipografía, espaciado) reutilizable por futuras vistas. Sin cambios de comportamiento — la
+  suite de 24 tests de FEAT-003 sigue pasando sin modificaciones.
