@@ -29,3 +29,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   nuevas). Agrega `frontend/src/styles/tokens.css` como sistema de diseño compartido (paleta,
   tipografía, espaciado) reutilizable por futuras vistas. Sin cambios de comportamiento — la
   suite de 24 tests de FEAT-003 sigue pasando sin modificaciones.
+- FEAT-005: toggle de modo oscuro/claro global (RF-29), con persistencia en `localStorage` y sin
+  parpadeo del tema incorrecto al cargar (script inline en `index.html`, resuelto antes del primer
+  render). Agrega la paleta oscura a `tokens.css` (contraste WCAG AA verificado) y `AppShell`, la
+  primera barra superior compartida por toda la app. Sin dependencias nuevas.

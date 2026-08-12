@@ -69,7 +69,8 @@ Leave it empty and that validation has nothing to compare against, so it stops b
 - **Naming:** paquetes Go en minúsculas sin guiones, archivos en snake_case; el
   JSON de la API en snake_case (coherente con el PRD: `codigo_acceso`,
   `fecha_vencimiento`). Frontend: componentes en PascalCase, resto de archivos
-  en kebab-case.
+  en kebab-case — excepto los hooks, que siguen la convención de React
+  `useXxx.ts` (camelCase), como ya hace `useHistorialPagos.ts`.
 - **Dependencies:** no agregar librerías nuevas (ORM, framework alternativo,
   librería de UI) sin justificarlo en el spec de la PLAN phase.
 
