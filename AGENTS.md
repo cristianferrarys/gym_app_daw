@@ -41,6 +41,7 @@ files and **propose the text for you to paste here**. You always confirm it.
 | Database | PostgreSQL 16 (Alpine), vía Docker Compose |
 | Test runner | Go: `go test` + testify · Frontend: Vitest + React Testing Library |
 | Linter / formatter | Go: `gofmt` + golangci-lint · Frontend: ESLint + Prettier |
+| Typecheck (frontend) | `tsc -b --noEmit` |
 | Package manager | Go modules (backend) · npm (frontend) |
 
 ---
