@@ -1,0 +1,40 @@
+/* Tabla estilo "planilla de scoreboard": encabezado en tinta oscura con
+ * texto mayúsculo trackeado, cifras en fuente monoespaciada tabular para que
+ * las columnas de datos numéricos/fecha se lean como un ticker. */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.thead {
+  background: var(--color-ink);
+}
+
+.th {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--color-primary-contrast);
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+}
+
+.row:nth-child(even) {
+  background: var(--color-canvas);
+}
+
+.td {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}

@@ -61,4 +61,10 @@ describe('TablaPagos', () => {
 
     expect(screen.getAllByRole('row')).toHaveLength(1)
   })
+
+  it('aplica una clase de CSS Module a la tabla raíz (rediseño FEAT-004)', () => {
+    render(<TablaPagos pagos={pagos} />)
+
+    expect(screen.getByRole('table').className).toBeTruthy()
+  })
 })

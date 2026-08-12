@@ -1,0 +1,138 @@
+/**
+ * Design tokens — GymApp frontend
+ * ================================
+ *
+ * Dirección visual: "panel de sala" — la estética de un tablero/scoreboard de
+ * gimnasio (marcador de series, cinta de precaución, ficha de control de
+ * acceso), aplicada a una pantalla operativa (no de marketing): el staff del
+ * gimnasio la usa para buscar el historial de pagos de un socio en el
+ * mostrador. Prioriza legibilidad y escaneo rápido de datos financieros por
+ * sobre ornamento.
+ *
+ * Reglas de esta hoja:
+ * - Es la ÚNICA fuente de valores de diseño crudos (hex, px/rem, pesos).
+ *   Los `*.module.css` de cada componente consumen `var(--token)`, nunca
+ *   repiten un valor que ya vive acá.
+ * - Se importa una sola vez, de forma global, en `main.tsx`.
+ * - Sin fuentes externas: solo el stack de fuentes del sistema operativo
+ *   (cero requests de red nuevas, cero dependencias — ver threat-FEAT-004.md
+ *   mitigación R2).
+ */
+
+:root {
+  /* ------------------------------------------------------------------ */
+  /* Color — paleta                                                      */
+  /* ------------------------------------------------------------------ */
+  /*
+   * Acento primario: "naranja kinético" — el color de la cinta/marcas de
+   * zonas de entrenamiento y del botón de acción principal (buscar). Un solo
+   * acento saturado, usado con moderación (botones y highlights), para que
+   * cumpla su función de guiar el ojo sin competir con los datos de la
+   * tabla.
+   */
+  --color-primary: #d6551f;
+  --color-primary-hover: #b8460f;
+  --color-primary-contrast: #fffaf5;
+
+  /*
+   * Neutros: base "chalk" — un blanco con un dejo verde-grisáceo (no el
+   * crema cálido #F4F1EA que es el default genérico de IA) para la
+   * superficie de fondo, con una tarjeta blanca pura por encima para
+   * separar el contenido del lienzo.
+   */
+  --color-canvas: #f4f6f2;
+  --color-surface: #ffffff;
+  --color-border: #dbe0d8;
+  --color-border-strong: #b7c0b3;
+  --color-ink: #1b2420;
+  --color-ink-muted: #5b655d;
+  --color-ink-subtle: #838d80;
+
+  /*
+   * Semánticos — uno por cada uno de los 4 estados de HistorialPagosView
+   * (carga / error / vacío / éxito). Cada uno con su tono de texto (sobre
+   * fondo claro, contraste AA-ish) y su fondo tenue para el banner de
+   * estado.
+   */
+  --color-state-loading: #2e6f8e; /* carga: azul acero, evoca un cronómetro */
+  --color-state-loading-bg: #e7f1f5;
+  --color-state-notice: #9c6b00; /* vacío / no encontrado: mostaza, "nada que ver acá" sin ser un error */
+  --color-state-notice-bg: #fbf0cf;
+  --color-state-error: #b23a3a; /* error: rojo cinta de precaución */
+  --color-state-error-bg: #f8e4e1;
+  --color-state-success: #2f7d4f; /* éxito: verde, datos encontrados */
+  --color-state-success-bg: #e4f2e9;
+
+  /* ------------------------------------------------------------------ */
+  /* Tipografía                                                          */
+  /* ------------------------------------------------------------------ */
+  /*
+   * Sin fuentes externas: stack de fuentes nativas de cada SO, en el orden
+   * de preferencia estándar. Dos roles: `--font-family-base` para texto de
+   * interfaz, `--font-family-mono` para datos tabulares (montos, fechas) —
+   * las cifras alineadas en una tabular/monoespaciada leen como un ticket
+   * de scoreboard y facilitan comparar columnas de un vistazo.
+   */
+  --font-family-base:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-family-mono:
+    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /*
+   * Escala tipográfica: progresión ~1.25 (tercio mayor) desde una base de
+   * 16px, suficiente para diferenciar jerarquía (etiquetas, cuerpo,
+   * encabezados de sección) sin generar saltos bruscos en una pantalla
+   * densa en datos.
+   */
+  --font-size-xs: 0.75rem; /* 12px — etiquetas, notas */
+  --font-size-sm: 0.875rem; /* 14px — texto secundario, celdas de tabla */
+  --font-size-base: 1rem; /* 16px — texto de interfaz por defecto */
+  --font-size-lg: 1.25rem; /* 20px — títulos de bloque */
+  --font-size-xl: 1.75rem; /* 28px — encabezado de la vista (uso futuro) */
+
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 800;
+
+  /* Encabezados tipo "señalética de sala": mayúsculas + tracking amplio. */
+  --letter-spacing-wide: 0.06em;
+  --letter-spacing-normal: normal;
+
+  --line-height-tight: 1.2;
+  --line-height-base: 1.5;
+
+  /* ------------------------------------------------------------------ */
+  /* Espaciado — grid de 4/8px                                           */
+  /* ------------------------------------------------------------------ */
+  /*
+   * Escala de espaciado en múltiplos de 4px (con el paso principal en 8px),
+   * el estándar de mayor compatibilidad con densidades de pantalla
+   * distintas y el más fácil de razonar ("todo es 4 x N").
+   */
+  --space-1: 0.25rem; /* 4px  — separación mínima (ej. entre ícono y texto) */
+  --space-2: 0.5rem; /* 8px  — paso base */
+  --space-3: 0.75rem; /* 12px — padding interno de inputs/botones */
+  --space-4: 1rem; /* 16px — separación entre elementos de un grupo */
+  --space-5: 1.5rem; /* 24px — separación entre secciones */
+  --space-6: 2rem; /* 32px — padding de contenedores/tarjetas */
+  --space-8: 3rem; /* 48px — separación mayor (margen de página) */
+  --space-10: 4rem; /* 64px — margen externo de la vista completa */
+
+  /* ------------------------------------------------------------------ */
+  /* Radios de borde                                                     */
+  /* ------------------------------------------------------------------ */
+  /*
+   * Radios discretos, no redondeados al extremo: la identidad es
+   * "utilitaria/operativa", no juguetona. `--radius-pill` queda reservado
+   * para controles de acción binaria (paginación) donde un radio total
+   * refuerza la idea de "par de botones".
+   */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+
+  /* Sombra sutil para separar la tarjeta de contenido del lienzo. */
+  --shadow-card:
+    0 1px 3px rgba(27, 36, 32, 0.08),
+    0 1px 2px rgba(27, 36, 32, 0.06);
+}
