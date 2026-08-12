@@ -7,29 +7,33 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 )
 
 // Config agrupa la configuración mínima que necesita el servicio para
-// arrancar: la conexión a la base de datos y el puerto HTTP.
+// arrancar: la conexión a la base de datos, el puerto HTTP y la allowlist de
+// CORS.
 type Config struct {
-	PostgresUser     string
-	PostgresPassword string
-	PostgresDB       string
-	PostgresHost     string
-	PostgresPort     string
-	APIPort          string
+	PostgresUser       string
+	PostgresPassword   string
+	PostgresDB         string
+	PostgresHost       string
+	PostgresPort       string
+	APIPort            string
+	CORSAllowedOrigins []string
 }
 
 // Load lee la configuración desde variables de entorno. Retorna un error
 // envuelto (nunca panic) si falta una variable requerida.
 func Load() (*Config, error) {
 	cfg := &Config{
-		PostgresUser:     os.Getenv("POSTGRES_USER"),
-		PostgresPassword: os.Getenv("POSTGRES_PASSWORD"),
-		PostgresDB:       os.Getenv("POSTGRES_DB"),
-		PostgresHost:     getEnvDefault("POSTGRES_HOST", "localhost"),
-		PostgresPort:     getEnvDefault("POSTGRES_PORT", "5432"),
-		APIPort:          getEnvDefault("API_PORT", "8080"),
+		PostgresUser:       os.Getenv("POSTGRES_USER"),
+		PostgresPassword:   os.Getenv("POSTGRES_PASSWORD"),
+		PostgresDB:         os.Getenv("POSTGRES_DB"),
+		PostgresHost:       getEnvDefault("POSTGRES_HOST", "localhost"),
+		PostgresPort:       getEnvDefault("POSTGRES_PORT", "5432"),
+		APIPort:            getEnvDefault("API_PORT", "8080"),
+		CORSAllowedOrigins: parseCORSAllowedOrigins(getEnvDefault("CORS_ALLOWED_ORIGINS", "http://localhost:3000")),
 	}
 
 	required := map[string]string{
@@ -59,4 +63,20 @@ func getEnvDefault(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// parseCORSAllowedOrigins separa la lista de orígenes por comas, recorta
+// espacios de cada elemento y descarta los que queden vacíos tras el trim —
+// un valor vacío nunca se interpreta como wildcard (spec Block 1, "Error
+// handling").
+func parseCORSAllowedOrigins(raw string) []string {
+	var origins []string
+	for _, origin := range strings.Split(raw, ",") {
+		origin = strings.TrimSpace(origin)
+		if origin == "" {
+			continue
+		}
+		origins = append(origins, origin)
+	}
+	return origins
 }

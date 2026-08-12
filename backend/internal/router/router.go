@@ -11,15 +11,18 @@ import (
 
 // New arma el router Gin de la API. El grupo /api/v1 lleva logging
 // estructurado y rate limiting (mitigaciones #6 y #1 del threat model
-// FEAT-001) sobre socios/*/pagos.
+// FEAT-001) sobre socios/*/pagos. corsMiddleware se monta antes del grupo
+// /api/v1 para que también aplique a un eventual preflight OPTIONS sobre
+// cualquier ruta (mitigación R1 del threat model FEAT-003).
 //
 // SetTrustedProxies(nil) deshabilita confiar en headers de proxy
 // (X-Forwarded-For) para resolver la IP del cliente: en ausencia de un
 // proxy reverso configurado explícitamente, confiar en esos headers
 // permitiría falsificar la IP y evadir el rate limiting por IP.
-func New(pagoHandler *handlers.PagoHandler, rateLimiter gin.HandlerFunc) *gin.Engine {
+func New(pagoHandler *handlers.PagoHandler, rateLimiter gin.HandlerFunc, corsMiddleware gin.HandlerFunc) *gin.Engine {
 	engine := gin.New()
 	engine.Use(gin.Recovery())
+	engine.Use(corsMiddleware)
 	_ = engine.SetTrustedProxies(nil)
 
 	v1 := engine.Group("/api/v1")
