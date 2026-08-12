@@ -10,7 +10,7 @@ services:
       # FEAT-001): Postgres no debe quedar expuesto fuera del host.
       - "127.0.0.1:5432:5432"
     volumes:
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - db-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
@@ -20,7 +20,7 @@ services:
 
   api:
     build:
-      context: .
+      context: ./backend
       dockerfile_inline: |
         FROM golang:1.26-alpine
         WORKDIR /app
