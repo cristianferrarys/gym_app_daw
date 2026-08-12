@@ -12,6 +12,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `GET /api/v1/socios/{codigo_acceso}/pagos`, paginado y aislado por socio — nunca ve pagos de
   otro socio (RF-10). Incluye el esquema inicial de `clientes`/`pagos` en PostgreSQL, seed
   idempotente, y la infraestructura Docker Compose del backend.
+- FEAT-003: primera vista de frontend del proyecto (`frontend/`, Vite + React + TypeScript
+  estricto). El administrador ingresa el código de acceso de un socio y consulta su historial de
+  pagos paginado (monto, fecha de pago, método, vencimiento y plan), con mensajes distintos para
+  socio inexistente vs. socio sin pagos. Agrega un middleware CORS mínimo al backend
+  (`CORS_ALLOWED_ORIGINS`, nunca `*`) para permitir la llamada desde el frontend.
 
 ### Changed
 

@@ -54,7 +54,8 @@ func main() {
 	pagoHandler := handlers.NewPagoHandler(pagoService)
 
 	rateLimiter := middleware.RateLimit(rate.Limit(float64(rateLimitPerMinute)/60.0), rateLimitBurst)
-	engine := router.New(pagoHandler, rateLimiter)
+	corsMiddleware := middleware.CORS(cfg.CORSAllowedOrigins)
+	engine := router.New(pagoHandler, rateLimiter, corsMiddleware)
 
 	addr := ":" + cfg.APIPort
 	log.Printf("listening on %s", addr)

@@ -98,7 +98,22 @@ func newIntegrationRouter() *gin.Engine {
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
-	return router.New(h, limiter)
+	cors := middleware.CORS([]string{"http://localhost:3000"})
+	return router.New(h, limiter, cors)
+}
+
+// newRouterWithCORS arma un router con repos falsos (sin DB) y la allowlist
+// de CORS indicada — usado por los tests de CORS de este archivo, que no
+// necesitan datos reales sembrados, solo un handler que responda 200 para
+// AAA111.
+func newRouterWithCORS(allowedOrigins []string) *gin.Engine {
+	clienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
+	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
+	svc := services.NewPagoService(clienteRepo, pagoRepo)
+	h := handlers.NewPagoHandler(svc)
+	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
+	cors := middleware.CORS(allowedOrigins)
+	return router.New(h, limiter, cors)
 }
 
 func doGet(engine *gin.Engine, path string) *httptest.ResponseRecorder {
@@ -274,7 +289,8 @@ func TestHandler_RepositoryFailure_Returns500(t *testing.T) {
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
-	engine := router.New(h, limiter)
+	cors := middleware.CORS([]string{"http://localhost:3000"})
+	engine := router.New(h, limiter, cors)
 
 	rec := doGet(engine, "/api/v1/socios/AAA111/pagos")
 
@@ -299,7 +315,8 @@ func TestRateLimit_BlocksAfterThreshold(t *testing.T) {
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
 	limiter := middleware.RateLimit(rate.Every(time.Minute), 3)
-	engine := router.New(h, limiter)
+	cors := middleware.CORS([]string{"http://localhost:3000"})
+	engine := router.New(h, limiter, cors)
 
 	for i := 0; i < 3; i++ {
 		rec := doGet(engine, "/api/v1/socios/AAA111/pagos")
@@ -313,4 +330,74 @@ func TestRateLimit_BlocksAfterThreshold(t *testing.T) {
 	var body errorDTO
 	require.NoError(t, json.Unmarshal(blocked.Body.Bytes(), &body))
 	assert.Equal(t, "RATE_LIMITED", body.Error.Code)
+}
+
+// TestCORS_AllowsConfiguredOrigin — un Origin presente en la allowlist recibe
+// Access-Control-Allow-Origin con ese mismo valor — valida FR-07/AC-07 (spec
+// Block 1).
+func TestCORS_AllowsConfiguredOrigin(t *testing.T) {
+	engine := newRouterWithCORS([]string{"http://localhost:3000"})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/socios/AAA111/pagos", nil)
+	req.Header.Set("Origin", "http://localhost:3000")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "http://localhost:3000", rec.Header().Get("Access-Control-Allow-Origin"))
+}
+
+// TestCORS_RejectsUnlistedOrigin — un Origin ausente de la allowlist no
+// recibe ningún header Access-Control-Allow-Origin — valida AC-07 y la
+// mitigación R1 del threat model FEAT-003.
+func TestCORS_RejectsUnlistedOrigin(t *testing.T) {
+	engine := newRouterWithCORS([]string{"http://localhost:3000"})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/socios/AAA111/pagos", nil)
+	req.Header.Set("Origin", "http://evil.example")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+
+	assert.Empty(t, rec.Header().Get("Access-Control-Allow-Origin"),
+		"un Origin no permitido nunca debe recibir el header Access-Control-Allow-Origin")
+}
+
+// TestCORS_PreflightOptionsReturns204 — una request OPTIONS con Origin
+// permitido responde 204 sin llegar al handler de pagos.
+func TestCORS_PreflightOptionsReturns204(t *testing.T) {
+	engine := newRouterWithCORS([]string{"http://localhost:3000"})
+
+	req := httptest.NewRequest(http.MethodOptions, "/api/v1/socios/AAA111/pagos", nil)
+	req.Header.Set("Origin", "http://localhost:3000")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+	assert.Equal(t, "http://localhost:3000", rec.Header().Get("Access-Control-Allow-Origin"))
+	assert.Empty(t, rec.Body.Bytes(), "un preflight 204 no debe traer body")
+}
+
+// TestCORS_NeverSetsAllowOriginWildcard — assertion explícita de que ningún
+// header de respuesta es Access-Control-Allow-Origin: *, ni con la allowlist
+// default ni con una allowlist custom — valida la prohibición de AGENTS.md
+// (RNF-04) y R1 del threat model FEAT-003.
+func TestCORS_NeverSetsAllowOriginWildcard(t *testing.T) {
+	engineDefault := newRouterWithCORS([]string{"http://localhost:3000"})
+	reqDefault := httptest.NewRequest(http.MethodGet, "/api/v1/socios/AAA111/pagos", nil)
+	reqDefault.Header.Set("Origin", "http://localhost:3000")
+	recDefault := httptest.NewRecorder()
+	engineDefault.ServeHTTP(recDefault, reqDefault)
+
+	assert.NotEqual(t, "*", recDefault.Header().Get("Access-Control-Allow-Origin"))
+	assert.Empty(t, recDefault.Header().Get("Access-Control-Allow-Credentials"),
+		"nunca debe setearse Access-Control-Allow-Credentials")
+
+	engineCustom := newRouterWithCORS([]string{"http://a.example", "http://b.example"})
+	reqCustom := httptest.NewRequest(http.MethodGet, "/api/v1/socios/AAA111/pagos", nil)
+	reqCustom.Header.Set("Origin", "http://a.example")
+	recCustom := httptest.NewRecorder()
+	engineCustom.ServeHTTP(recCustom, reqCustom)
+
+	assert.NotEqual(t, "*", recCustom.Header().Get("Access-Control-Allow-Origin"))
+	assert.Empty(t, recCustom.Header().Get("Access-Control-Allow-Credentials"))
 }
