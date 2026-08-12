@@ -1,5 +1,7 @@
+import { HistorialPagosView } from './features/historial-pagos/components/HistorialPagosView'
+
 function App() {
-  return <div>GymApp</div>
+  return <HistorialPagosView />
 }
 
 export default App
