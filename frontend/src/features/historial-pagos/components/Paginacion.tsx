@@ -1,3 +1,5 @@
+import styles from './Paginacion.module.css'
+
 interface PaginacionProps {
   page: number
   total: number
@@ -13,11 +15,21 @@ export function Paginacion({ page, total, size, onAnterior, onSiguiente }: Pagin
   const disabledSiguiente = page * size >= total
 
   return (
-    <div>
-      <button type="button" onClick={onAnterior} disabled={disabledAnterior}>
+    <div className={styles.wrapper}>
+      <button
+        type="button"
+        onClick={onAnterior}
+        disabled={disabledAnterior}
+        className={styles.button}
+      >
         Anterior
       </button>
-      <button type="button" onClick={onSiguiente} disabled={disabledSiguiente}>
+      <button
+        type="button"
+        onClick={onSiguiente}
+        disabled={disabledSiguiente}
+        className={styles.button}
+      >
         Siguiente
       </button>
     </div>

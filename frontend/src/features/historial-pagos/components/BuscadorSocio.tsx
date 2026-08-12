@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import styles from './BuscadorSocio.module.css'
 
 interface BuscadorSocioProps {
   onBuscar: (codigoAcceso: string) => void
@@ -14,16 +15,21 @@ export function BuscadorSocio({ onBuscar, loading }: BuscadorSocioProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <label htmlFor="codigo-acceso">Código de acceso</label>
-      <input
-        id="codigo-acceso"
-        type="text"
-        value={codigoAcceso}
-        onChange={(event) => setCodigoAcceso(event.target.value)}
-        disabled={loading}
-      />
-      <button type="submit" disabled={loading}>
+    <form onSubmit={handleSubmit} className={styles.form}>
+      <div className={styles.field}>
+        <label htmlFor="codigo-acceso" className={styles.label}>
+          Código de acceso
+        </label>
+        <input
+          id="codigo-acceso"
+          type="text"
+          value={codigoAcceso}
+          onChange={(event) => setCodigoAcceso(event.target.value)}
+          disabled={loading}
+          className={styles.input}
+        />
+      </div>
+      <button type="submit" disabled={loading} className={styles.button}>
         Buscar
       </button>
     </form>

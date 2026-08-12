@@ -117,4 +117,10 @@ describe('HistorialPagosView', () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
+
+  it('aplica una clase de CSS Module al contenedor raíz (rediseño FEAT-004)', () => {
+    const { container } = render(<HistorialPagosView />)
+
+    expect((container.firstChild as HTMLElement).className).toBeTruthy()
+  })
 })

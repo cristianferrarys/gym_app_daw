@@ -31,4 +31,11 @@ describe('BuscadorSocio', () => {
     expect(screen.getByLabelText(/código de acceso/i)).toBeDisabled()
     expect(screen.getByRole('button', { name: /buscar/i })).toBeDisabled()
   })
+
+  it('aplica una clase de CSS Module al formulario raíz (rediseño FEAT-004)', () => {
+    const { container } = render(<BuscadorSocio onBuscar={vi.fn()} loading={false} />)
+
+    const form = container.querySelector('form')
+    expect(form?.className).toBeTruthy()
+  })
 })
