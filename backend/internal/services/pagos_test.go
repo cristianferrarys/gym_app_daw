@@ -27,10 +27,19 @@ type fakeClienteRepo struct {
 	cliente *models.Cliente
 	err     error
 
-	createFn       func(ctx context.Context, nombre, email, telefono, codigo string) (*models.Cliente, error)
-	listClientes   []models.Cliente
-	listTotal      int
-	listErr        error
+	createFn func(ctx context.Context, nombre, email, telefono, codigo string) (*models.Cliente, error)
+
+	listClientes []models.Cliente
+	listTotal    int
+	listErr      error
+	// calledListPage/calledListSize registran con qué page/size fue invocado
+	// List, para que los tests del Bloque 2 (services.ClienteService) puedan
+	// verificar que la normalización ya ocurrió antes de llegar al
+	// repositorio — mismo propósito que calledPage/calledSize en
+	// fakePagoRepo.
+	calledListPage int
+	calledListSize int
+
 	updateDatosFn  func(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error)
 	updateEstadoFn func(ctx context.Context, id uuid.UUID, estado string) (*models.Cliente, error)
 }
@@ -47,6 +56,8 @@ func (f *fakeClienteRepo) Create(ctx context.Context, nombre, email, telefono, c
 }
 
 func (f *fakeClienteRepo) List(ctx context.Context, page, size int) ([]models.Cliente, int, error) {
+	f.calledListPage = page
+	f.calledListSize = size
 	return f.listClientes, f.listTotal, f.listErr
 }
 
