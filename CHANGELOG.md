@@ -17,6 +17,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   pagos paginado (monto, fecha de pago, método, vencimiento y plan), con mensajes distintos para
   socio inexistente vs. socio sin pagos. Agrega un middleware CORS mínimo al backend
   (`CORS_ALLOWED_ORIGINS`, nunca `*`) para permitir la llamada desde el frontend.
+- FEAT-007: vista de frontend para el CRUD de clientes (RF-05 a RF-08), consumiendo la API que
+  expuso FEAT-006. El administrador da de alta un cliente, lo lista paginado (con el total
+  visible), edita sus datos y cambia su estado (activo/inactivo/moroso), todo desde la misma
+  pantalla del listado. `App.tsx` gana tabs simples (sin `react-router`) para alternar entre el
+  historial de pagos y la gestión de clientes. Sin dependencias nuevas.
 
 ### Changed
 
