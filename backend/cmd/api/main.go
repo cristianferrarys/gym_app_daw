@@ -52,10 +52,12 @@ func main() {
 	pagoRepo := repository.NewPagoRepository(pool)
 	pagoService := services.NewPagoService(clienteRepo, pagoRepo)
 	pagoHandler := handlers.NewPagoHandler(pagoService)
+	clienteService := services.NewClienteService(clienteRepo)
+	clienteHandler := handlers.NewClienteHandler(clienteService)
 
 	rateLimiter := middleware.RateLimit(rate.Limit(float64(rateLimitPerMinute)/60.0), rateLimitBurst)
 	corsMiddleware := middleware.CORS(cfg.CORSAllowedOrigins)
-	engine := router.New(pagoHandler, rateLimiter, corsMiddleware)
+	engine := router.New(pagoHandler, clienteHandler, rateLimiter, corsMiddleware)
 
 	addr := ":" + cfg.APIPort
 	log.Printf("listening on %s", addr)

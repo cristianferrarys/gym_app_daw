@@ -33,3 +33,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   parpadeo del tema incorrecto al cargar (script inline en `index.html`, resuelto antes del primer
   render). Agrega la paleta oscura a `tokens.css` (contraste WCAG AA verificado) y `AppShell`, la
   primera barra superior compartida por toda la app. Sin dependencias nuevas.
+- FEAT-006: CRUD de clientes en el backend (RF-05, RF-06, RF-07, RF-08). Agrega
+  `POST/GET/PUT /api/v1/clientes` + `PATCH /api/v1/clientes/{id}/estado` para administración (alta
+  con `codigo_acceso` único generado con `crypto/rand` y reintento ante colisión, listado paginado,
+  edición de datos, cambio de estado activo/inactivo/moroso) y `GET /api/v1/socios/{codigo_acceso}`
+  para que el socio consulte su propio perfil sin exponer el `id` interno. Sin dependencias nuevas.

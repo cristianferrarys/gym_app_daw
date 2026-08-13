@@ -39,10 +39,19 @@ files and **propose the text for you to paste here**. You always confirm it.
 | Runtime | Go 1.21+ · Node.js 18+ |
 | Framework | Gin (backend) · React + Vite (frontend) |
 | Database | PostgreSQL 16 (Alpine), vía Docker Compose |
-| Test runner | Go: `go test` + testify · Frontend: Vitest + React Testing Library |
+| Test runner | Go: `go test -p 1 ./...` + testify · Frontend: Vitest + React Testing Library |
 | Linter / formatter | Go: `gofmt` + golangci-lint · Frontend: ESLint + Prettier |
 | Typecheck (frontend) | `tsc -b --noEmit` |
 | Package manager | Go modules (backend) · npm (frontend) |
+
+---
+
+> ⚠️ **Por qué `-p 1` en el backend:** varios paquetes de test (`internal/repository`,
+> `internal/handlers`) corren integración contra el mismo Postgres dockerizado y escriben sobre la
+> tabla `clientes` (desde FEAT-006). El paralelismo default de `go test ./...` corre esos paquetes
+> como binarios separados al mismo tiempo, lo que hace flaky cualquier aserción de conteo (`total: N`)
+> — se ve un total mayor al esperado porque cuenta filas que el otro paquete todavía no limpió.
+> `-p 1` los serializa y elimina la carrera.
 
 ---
 

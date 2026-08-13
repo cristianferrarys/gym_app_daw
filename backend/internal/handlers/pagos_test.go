@@ -97,9 +97,10 @@ func newIntegrationRouter() *gin.Engine {
 	pagoRepo := repository.NewPagoRepository(testPool)
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(clienteRepo))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	return router.New(h, limiter, cors)
+	return router.New(h, clienteHandler, limiter, cors)
 }
 
 // newRouterWithCORS arma un router con repos falsos (sin DB) y la allowlist
@@ -111,9 +112,10 @@ func newRouterWithCORS(allowedOrigins []string) *gin.Engine {
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS(allowedOrigins)
-	return router.New(h, limiter, cors)
+	return router.New(h, clienteHandler, limiter, cors)
 }
 
 func doGet(engine *gin.Engine, path string) *httptest.ResponseRecorder {
@@ -260,14 +262,52 @@ func TestHandler_OrderAndPagination(t *testing.T) {
 
 // fakeClienteRepo/fakePagoRepo son dobles de prueba locales a este paquete
 // (mismo criterio que internal/services/pagos_test.go: la interfaz es chica,
-// no justifica una librería de mocking).
+// no justifica una librería de mocking). Los 4 stubs agregados en este
+// bloque (Create/List/UpdateDatos/UpdateEstado) no tienen tests propios
+// todavía en este paquete — ClienteHandler llega en el Bloque 3 — solo
+// existen para que handlers_test siga compilando (Go exige satisfacción
+// completa de la interfaz). Ver el mismo comentario en
+// internal/services/pagos_test.go para el porqué de createFn como
+// func-opcional.
 type fakeClienteRepo struct {
 	cliente *models.Cliente
 	err     error
+
+	createFn       func(ctx context.Context, nombre, email, telefono, codigo string) (*models.Cliente, error)
+	listClientes   []models.Cliente
+	listTotal      int
+	listErr        error
+	updateDatosFn  func(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error)
+	updateEstadoFn func(ctx context.Context, id uuid.UUID, estado string) (*models.Cliente, error)
 }
 
 func (f *fakeClienteRepo) FindByCodigoAcceso(ctx context.Context, codigo string) (*models.Cliente, error) {
 	return f.cliente, f.err
+}
+
+func (f *fakeClienteRepo) Create(ctx context.Context, nombre, email, telefono, codigo string) (*models.Cliente, error) {
+	if f.createFn != nil {
+		return f.createFn(ctx, nombre, email, telefono, codigo)
+	}
+	return nil, nil
+}
+
+func (f *fakeClienteRepo) List(ctx context.Context, page, size int) ([]models.Cliente, int, error) {
+	return f.listClientes, f.listTotal, f.listErr
+}
+
+func (f *fakeClienteRepo) UpdateDatos(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error) {
+	if f.updateDatosFn != nil {
+		return f.updateDatosFn(ctx, id, nombre, email, telefono)
+	}
+	return nil, nil
+}
+
+func (f *fakeClienteRepo) UpdateEstado(ctx context.Context, id uuid.UUID, estado string) (*models.Cliente, error) {
+	if f.updateEstadoFn != nil {
+		return f.updateEstadoFn(ctx, id, estado)
+	}
+	return nil, nil
 }
 
 type fakePagoRepo struct {
@@ -288,9 +328,10 @@ func TestHandler_RepositoryFailure_Returns500(t *testing.T) {
 	pagoRepo := &fakePagoRepo{err: errors.New("connection reset by peer")}
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	engine := router.New(h, limiter, cors)
+	engine := router.New(h, clienteHandler, limiter, cors)
 
 	rec := doGet(engine, "/api/v1/socios/AAA111/pagos")
 
@@ -314,9 +355,10 @@ func TestRateLimit_BlocksAfterThreshold(t *testing.T) {
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Every(time.Minute), 3)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	engine := router.New(h, limiter, cors)
+	engine := router.New(h, clienteHandler, limiter, cors)
 
 	for i := 0; i < 3; i++ {
 		rec := doGet(engine, "/api/v1/socios/AAA111/pagos")
