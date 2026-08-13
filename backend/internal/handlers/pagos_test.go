@@ -97,9 +97,10 @@ func newIntegrationRouter() *gin.Engine {
 	pagoRepo := repository.NewPagoRepository(testPool)
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(clienteRepo))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	return router.New(h, limiter, cors)
+	return router.New(h, clienteHandler, limiter, cors)
 }
 
 // newRouterWithCORS arma un router con repos falsos (sin DB) y la allowlist
@@ -111,9 +112,10 @@ func newRouterWithCORS(allowedOrigins []string) *gin.Engine {
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS(allowedOrigins)
-	return router.New(h, limiter, cors)
+	return router.New(h, clienteHandler, limiter, cors)
 }
 
 func doGet(engine *gin.Engine, path string) *httptest.ResponseRecorder {
@@ -326,9 +328,10 @@ func TestHandler_RepositoryFailure_Returns500(t *testing.T) {
 	pagoRepo := &fakePagoRepo{err: errors.New("connection reset by peer")}
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	engine := router.New(h, limiter, cors)
+	engine := router.New(h, clienteHandler, limiter, cors)
 
 	rec := doGet(engine, "/api/v1/socios/AAA111/pagos")
 
@@ -352,9 +355,10 @@ func TestRateLimit_BlocksAfterThreshold(t *testing.T) {
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
 	svc := services.NewPagoService(clienteRepo, pagoRepo)
 	h := handlers.NewPagoHandler(svc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Every(time.Minute), 3)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	engine := router.New(h, limiter, cors)
+	engine := router.New(h, clienteHandler, limiter, cors)
 
 	for i := 0; i < 3; i++ {
 		rec := doGet(engine, "/api/v1/socios/AAA111/pagos")

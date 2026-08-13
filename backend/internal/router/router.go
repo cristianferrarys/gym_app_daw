@@ -19,7 +19,12 @@ import (
 // (X-Forwarded-For) para resolver la IP del cliente: en ausencia de un
 // proxy reverso configurado explícitamente, confiar en esos headers
 // permitiría falsificar la IP y evadir el rate limiting por IP.
-func New(pagoHandler *handlers.PagoHandler, rateLimiter gin.HandlerFunc, corsMiddleware gin.HandlerFunc) *gin.Engine {
+func New(
+	pagoHandler *handlers.PagoHandler,
+	clienteHandler *handlers.ClienteHandler,
+	rateLimiter gin.HandlerFunc,
+	corsMiddleware gin.HandlerFunc,
+) *gin.Engine {
 	engine := gin.New()
 	engine.Use(gin.Recovery())
 	engine.Use(corsMiddleware)
@@ -30,6 +35,11 @@ func New(pagoHandler *handlers.PagoHandler, rateLimiter gin.HandlerFunc, corsMid
 	v1.Use(rateLimiter)
 	{
 		v1.GET("/socios/:codigo_acceso/pagos", pagoHandler.GetHistorial)
+		v1.GET("/socios/:codigo_acceso", clienteHandler.GetPerfil)
+		v1.POST("/clientes", clienteHandler.CrearCliente)
+		v1.GET("/clientes", clienteHandler.ListarClientes)
+		v1.PUT("/clientes/:id", clienteHandler.ActualizarCliente)
+		v1.PATCH("/clientes/:id/estado", clienteHandler.CambiarEstado)
 	}
 
 	return engine
