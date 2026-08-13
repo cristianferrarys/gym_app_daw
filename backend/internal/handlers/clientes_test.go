@@ -399,6 +399,192 @@ func TestGetPerfil_IsolatesBySocio(t *testing.T) {
 	assert.NotEqual(t, bodyA.Data.CodigoAcceso, bodyB.Data.CodigoAcceso)
 }
 
+// newClienteRouterWithFake arma un router completo con ClienteHandler sobre
+// un fakeClienteRepo (sin DB) — para los tests de rama de error que no
+// necesitan Postgres real (mismo patrón que
+// TestClienteHandler_RepositoryFailure_Returns500).
+func newClienteRouterWithFake(clienteRepo *fakeClienteRepo) *gin.Engine {
+	clienteSvc := services.NewClienteService(clienteRepo)
+	clienteHandler := handlers.NewClienteHandler(clienteSvc)
+
+	pagoClienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
+	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
+	pagoHandler := handlers.NewPagoHandler(services.NewPagoService(pagoClienteRepo, pagoRepo))
+
+	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
+	cors := middleware.CORS([]string{"http://localhost:3000"})
+	return router.New(pagoHandler, clienteHandler, limiter, cors)
+}
+
+// TestCrearCliente_CodigoAccesoExhausted_Returns500 — NFR-02: cuando el
+// repositorio agota los reintentos de codigo_acceso, el handler responde 500
+// INTERNAL_ERROR, nunca 400/409 (threat R-04) — cubre la rama
+// ErrCodigoAccesoExhausted de CrearCliente.
+func TestCrearCliente_CodigoAccesoExhausted_Returns500(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{
+		createFn: func(ctx context.Context, nombre, email, telefono, codigo string) (*models.Cliente, error) {
+			return nil, repository.ErrCodigoAccesoTaken
+		},
+	})
+
+	rec := doPost(engine, "/api/v1/clientes", map[string]string{
+		"nombre":   "No Importa",
+		"email":    uniqueEmail(),
+		"telefono": "+54-11-0000-0000",
+	})
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "INTERNAL_ERROR", body.Error.Code)
+}
+
+// TestListarClientes_RepositoryFailure_Returns500 — un error genérico del
+// repositorio en List se traduce en 500 sin filtrar el detalle interno.
+func TestListarClientes_RepositoryFailure_Returns500(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{
+		listErr: errors.New("connection reset by peer"),
+	})
+
+	rec := doGet(engine, "/api/v1/clientes")
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "INTERNAL_ERROR", body.Error.Code)
+}
+
+// TestActualizarCliente_InvalidBody_Returns400 — un body sin los campos
+// requeridos (nombre/email/telefono) falla el binding antes de tocar el
+// service.
+func TestActualizarCliente_InvalidBody_Returns400(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{})
+
+	rec := doPut(engine, "/api/v1/clientes/"+uuid.New().String(), map[string]string{})
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "VALIDATION_ERROR", body.Error.Code)
+}
+
+// TestActualizarCliente_EmailTaken_Returns409 — el email ya usado por otro
+// cliente se traduce en 409 EMAIL_DUPLICADO.
+func TestActualizarCliente_EmailTaken_Returns409(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{
+		updateDatosFn: func(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error) {
+			return nil, repository.ErrEmailTaken
+		},
+	})
+
+	rec := doPut(engine, "/api/v1/clientes/"+uuid.New().String(), map[string]string{
+		"nombre":   "Cliente",
+		"email":    uniqueEmail(),
+		"telefono": "+54-11-0000-0000",
+	})
+
+	require.Equal(t, http.StatusConflict, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "EMAIL_DUPLICADO", body.Error.Code)
+}
+
+// TestActualizarCliente_RepositoryFailure_Returns500 — un error genérico del
+// repositorio en UpdateDatos se traduce en 500 sin filtrar el detalle
+// interno.
+func TestActualizarCliente_RepositoryFailure_Returns500(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{
+		updateDatosFn: func(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error) {
+			return nil, errors.New("connection reset by peer")
+		},
+	})
+
+	rec := doPut(engine, "/api/v1/clientes/"+uuid.New().String(), map[string]string{
+		"nombre":   "Cliente",
+		"email":    uniqueEmail(),
+		"telefono": "+54-11-0000-0000",
+	})
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "INTERNAL_ERROR", body.Error.Code)
+}
+
+// TestCambiarEstado_InvalidUUID_Returns400 — mismo criterio que
+// TestActualizarCliente_InvalidUUID_Returns400 (threat R-05), aplicado a
+// PATCH /clientes/:id/estado.
+func TestCambiarEstado_InvalidUUID_Returns400(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{})
+
+	rec := doPatch(engine, "/api/v1/clientes/abc/estado", map[string]string{"estado": "moroso"})
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "VALIDATION_ERROR", body.Error.Code)
+}
+
+// TestCambiarEstado_NotFound_Returns404 — un id UUID válido pero inexistente
+// responde 404 CLIENTE_NOT_FOUND.
+func TestCambiarEstado_NotFound_Returns404(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{
+		updateEstadoFn: func(ctx context.Context, id uuid.UUID, estado string) (*models.Cliente, error) {
+			return nil, repository.ErrClienteNotFound
+		},
+	})
+
+	rec := doPatch(engine, "/api/v1/clientes/"+uuid.New().String()+"/estado", map[string]string{"estado": "moroso"})
+
+	require.Equal(t, http.StatusNotFound, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "CLIENTE_NOT_FOUND", body.Error.Code)
+}
+
+// TestCambiarEstado_RepositoryFailure_Returns500 — un error genérico del
+// repositorio en UpdateEstado se traduce en 500 sin filtrar el detalle
+// interno.
+func TestCambiarEstado_RepositoryFailure_Returns500(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{
+		updateEstadoFn: func(ctx context.Context, id uuid.UUID, estado string) (*models.Cliente, error) {
+			return nil, errors.New("connection reset by peer")
+		},
+	})
+
+	rec := doPatch(engine, "/api/v1/clientes/"+uuid.New().String()+"/estado", map[string]string{"estado": "moroso"})
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "INTERNAL_ERROR", body.Error.Code)
+}
+
+// TestGetPerfil_RepositoryFailure_Returns500 — un error genérico (no
+// ErrClienteNotFound) del repositorio en FindByCodigoAcceso se traduce en
+// 500 sin filtrar el detalle interno.
+func TestGetPerfil_RepositoryFailure_Returns500(t *testing.T) {
+	engine := newClienteRouterWithFake(&fakeClienteRepo{
+		err: errors.New("connection reset by peer"),
+	})
+
+	rec := doGet(engine, "/api/v1/socios/AAA111")
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "INTERNAL_ERROR", body.Error.Code)
+}
+
 // TestClienteHandler_RepositoryFailure_Returns500 — un error genérico
 // (no-sentinel) del repositorio se traduce en 500 INTERNAL_ERROR sin filtrar
 // el detalle interno en el body — mismo patrón que

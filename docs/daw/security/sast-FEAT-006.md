@@ -5,6 +5,7 @@
 | Ticket | FEAT-006 |
 | Date | 2026-08-13T17:05:00Z |
 | Scope | `backend/internal/repository/clientes.go`, `backend/internal/services/clientes.go`, `backend/internal/handlers/clientes.go` (+ sus tests), `backend/internal/router/router.go`, `backend/cmd/api/main.go`, stubs `fakeClienteRepo` en `pagos_test.go` (services/handlers) |
+| Rounds | 2 (round 2: +9 tests sad-path agregados en el corrective loop de VERIFY para cerrar F-VER-03, sin cambios en código de producción) |
 
 ## Secretos (F-SAST-01)
 
@@ -56,6 +57,15 @@ solo va a `log.Printf`, nunca al body de la respuesta HTTP — verificado por
 dependencias nuevas. `validator/v10` usado para los tags `binding` ya era dependencia indirecta de
 Gin antes de este ticket (confirmado en PLAN).
 
+## Round 2 — tests sad-path agregados (corrective loop de VERIFY)
+
+`git diff backend/internal/handlers/clientes_test.go` (9 tests nuevos: cobertura de las ramas de
+error individuales de `ListarClientes`/`ActualizarCliente`/`CambiarEstado`/`GetPerfil`/
+`CrearCliente` que faltaban para F-VER-03). Sin cambios en código de producción. Sin secretos, sin
+queries nuevas (usan `fakeClienteRepo`, no Postgres), sin nuevos endpoints ni superficie de ataque.
+Los mensajes de error verificados siguen siendo genéricos (`assert.Equal(t, "INTERNAL_ERROR", ...)`),
+consistente con F-SAST-15 ya confirmado en round 1.
+
 ## Suppressions
 
 Ninguna — no hubo hallazgos Medium que requirieran supresión documentada.
@@ -77,8 +87,8 @@ Ninguna — no hubo hallazgos Medium que requirieran supresión documentada.
 │  Suppressions: 0                                               │
 │                                                                │
 │  ────────────────────────────────────────────────────────────  │
-│  Total: 15 clean, 0 vulnerabilities (0 critical, 0 high)       │
+│  Total: 16 clean, 0 vulnerabilities (0 critical, 0 high)       │
 │  Report: docs/daw/security/sast-FEAT-006.md                    │
-│  Next: gates.sast = true → transición a VERIFY                 │
+│  Next: gates.sast = true → reintentar VERIFY                   │
 └─────────────────────────────────────────────────────────────┘
 ```
