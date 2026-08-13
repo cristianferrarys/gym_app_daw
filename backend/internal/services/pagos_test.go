@@ -15,14 +15,53 @@ import (
 
 // fakeClienteRepo es un doble de prueba escrito a mano para
 // repository.ClienteRepository — la interfaz es lo bastante chica como para
-// no justificar una librería de mocking (convención del bloque).
+// no justificar una librería de mocking (convención del bloque). Los 4
+// stubs agregados en este bloque (Create/List/UpdateDatos/UpdateEstado) no
+// tienen tests propios todavía en este paquete — ClienteService llega en el
+// Bloque 2 — solo existen para que services_test siga compilando (Go exige
+// satisfacción completa de la interfaz). createFn es un func-opcional (en
+// vez de un valor fijo) porque el Bloque 2 necesita simular un resultado
+// distinto en llamadas sucesivas para testear el retry de
+// ClienteService.CrearCliente — un campo fijo no alcanza para eso.
 type fakeClienteRepo struct {
 	cliente *models.Cliente
 	err     error
+
+	createFn       func(ctx context.Context, nombre, email, telefono, codigo string) (*models.Cliente, error)
+	listClientes   []models.Cliente
+	listTotal      int
+	listErr        error
+	updateDatosFn  func(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error)
+	updateEstadoFn func(ctx context.Context, id uuid.UUID, estado string) (*models.Cliente, error)
 }
 
 func (f *fakeClienteRepo) FindByCodigoAcceso(ctx context.Context, codigo string) (*models.Cliente, error) {
 	return f.cliente, f.err
+}
+
+func (f *fakeClienteRepo) Create(ctx context.Context, nombre, email, telefono, codigo string) (*models.Cliente, error) {
+	if f.createFn != nil {
+		return f.createFn(ctx, nombre, email, telefono, codigo)
+	}
+	return nil, nil
+}
+
+func (f *fakeClienteRepo) List(ctx context.Context, page, size int) ([]models.Cliente, int, error) {
+	return f.listClientes, f.listTotal, f.listErr
+}
+
+func (f *fakeClienteRepo) UpdateDatos(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error) {
+	if f.updateDatosFn != nil {
+		return f.updateDatosFn(ctx, id, nombre, email, telefono)
+	}
+	return nil, nil
+}
+
+func (f *fakeClienteRepo) UpdateEstado(ctx context.Context, id uuid.UUID, estado string) (*models.Cliente, error) {
+	if f.updateEstadoFn != nil {
+		return f.updateEstadoFn(ctx, id, estado)
+	}
+	return nil, nil
 }
 
 // fakePagoRepo es un doble de prueba para repository.PagoRepository. Registra
