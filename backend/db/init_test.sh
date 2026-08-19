@@ -74,19 +74,21 @@ run_sql "${INIT_SQL}"
 
 CLIENTES_1=$(count_rows clientes)
 PAGOS_1=$(count_rows pagos)
-echo "After run 1: clientes=${CLIENTES_1} pagos=${PAGOS_1}"
+PLANES_1=$(count_rows planes)
+echo "After run 1: clientes=${CLIENTES_1} pagos=${PAGOS_1} planes=${PLANES_1}"
 
 echo "Applying init.sql (run 2)..."
 run_sql "${INIT_SQL}"
 
 CLIENTES_2=$(count_rows clientes)
 PAGOS_2=$(count_rows pagos)
-echo "After run 2: clientes=${CLIENTES_2} pagos=${PAGOS_2}"
+PLANES_2=$(count_rows planes)
+echo "After run 2: clientes=${CLIENTES_2} pagos=${PAGOS_2} planes=${PLANES_2}"
 
 FAILED=0
 
-if [ "${CLIENTES_1}" != "${CLIENTES_2}" ] || [ "${PAGOS_1}" != "${PAGOS_2}" ]; then
-  echo "FAIL: row counts changed between run 1 and run 2 (clientes: ${CLIENTES_1} -> ${CLIENTES_2}, pagos: ${PAGOS_1} -> ${PAGOS_2})" >&2
+if [ "${CLIENTES_1}" != "${CLIENTES_2}" ] || [ "${PAGOS_1}" != "${PAGOS_2}" ] || [ "${PLANES_1}" != "${PLANES_2}" ]; then
+  echo "FAIL: row counts changed between run 1 and run 2 (clientes: ${CLIENTES_1} -> ${CLIENTES_2}, pagos: ${PAGOS_1} -> ${PAGOS_2}, planes: ${PLANES_1} -> ${PLANES_2})" >&2
   FAILED=1
 fi
 
