@@ -22,6 +22,7 @@ import (
 func New(
 	pagoHandler *handlers.PagoHandler,
 	clienteHandler *handlers.ClienteHandler,
+	planHandler *handlers.PlanHandler,
 	rateLimiter gin.HandlerFunc,
 	corsMiddleware gin.HandlerFunc,
 ) *gin.Engine {
@@ -40,6 +41,10 @@ func New(
 		v1.GET("/clientes", clienteHandler.ListarClientes)
 		v1.PUT("/clientes/:id", clienteHandler.ActualizarCliente)
 		v1.PATCH("/clientes/:id/estado", clienteHandler.CambiarEstado)
+		v1.POST("/planes", planHandler.CrearPlan)
+		v1.GET("/planes", planHandler.ListarPlanes)
+		v1.PUT("/planes/:id", planHandler.ActualizarPlan)
+		v1.DELETE("/planes/:id", planHandler.EliminarPlan)
 	}
 
 	return engine

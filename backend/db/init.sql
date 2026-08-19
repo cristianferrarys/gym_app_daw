@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS clientes (
 CREATE TABLE IF NOT EXISTS pagos (
     id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     cliente_id         UUID NOT NULL REFERENCES clientes(id),
-    plan_id            INTEGER NOT NULL, -- sin FK: `planes` no existe en el alcance de este ticket
+    plan_id            INTEGER NOT NULL, -- sin FK a planes(id) todavía: se agrega en el futuro
+                                          -- ticket de pagos admin (RF-15 a RF-17, ver
+                                          -- prd-FEAT-008.md "Out of Scope")
     monto              NUMERIC(10, 2) NOT NULL CHECK (monto > 0),
     fecha_pago         DATE NOT NULL,
     metodo_pago        VARCHAR(20) NOT NULL
@@ -31,6 +33,14 @@ CREATE TABLE IF NOT EXISTS pagos (
 );
 
 CREATE INDEX IF NOT EXISTS idx_pagos_cliente_fecha ON pagos (cliente_id, fecha_pago DESC);
+
+CREATE TABLE IF NOT EXISTS planes (
+    id             SERIAL PRIMARY KEY,
+    nombre         VARCHAR(80) NOT NULL,
+    precio         NUMERIC(10, 2) NOT NULL CHECK (precio > 0),
+    duracion_dias  INTEGER NOT NULL CHECK (duracion_dias > 0),
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- Seed: UUIDs fijos + ON CONFLICT (id) DO NOTHING → idempotente (AC-07).
 --
