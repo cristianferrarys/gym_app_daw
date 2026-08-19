@@ -22,6 +22,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   visible), edita sus datos y cambia su estado (activo/inactivo/moroso), todo desde la misma
   pantalla del listado. `App.tsx` gana tabs simples (sin `react-router`) para alternar entre el
   historial de pagos y la gestión de clientes. Sin dependencias nuevas.
+- FEAT-008: CRUD de planes de membresía en el backend (RF-11 a RF-14). Agrega
+  `POST/GET/PUT/DELETE /api/v1/planes` para que el administrador cree, liste (sin paginación,
+  volumen bajo esperado), edite y elimine planes (nombre, precio, duración en días). Nueva tabla
+  `planes` con clave primaria entera (no UUID — RNF-02 del PRD maestro solo aplica a
+  `clientes`/`pagos`), sin FK todavía desde `pagos.plan_id` (se agrega en el futuro ticket de pagos
+  admin). Sin dependencias nuevas.
 
 ### Changed
 
