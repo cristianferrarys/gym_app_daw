@@ -37,7 +37,7 @@ func newClienteIntegrationRouter() *gin.Engine {
 	clienteHandler := handlers.NewClienteHandler(clienteSvc)
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	return router.New(pagoHandler, clienteHandler, limiter, cors)
+	return router.New(pagoHandler, clienteHandler, nil, limiter, cors)
 }
 
 func doPost(engine *gin.Engine, path string, body interface{}) *httptest.ResponseRecorder {
@@ -413,7 +413,7 @@ func newClienteRouterWithFake(clienteRepo *fakeClienteRepo) *gin.Engine {
 
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	return router.New(pagoHandler, clienteHandler, limiter, cors)
+	return router.New(pagoHandler, clienteHandler, nil, limiter, cors)
 }
 
 // TestCrearCliente_CodigoAccesoExhausted_Returns500 — NFR-02: cuando el
@@ -604,7 +604,7 @@ func TestClienteHandler_RepositoryFailure_Returns500(t *testing.T) {
 
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
-	engine := router.New(pagoHandler, clienteHandler, limiter, cors)
+	engine := router.New(pagoHandler, clienteHandler, nil, limiter, cors)
 
 	rec := doPost(engine, "/api/v1/clientes", map[string]string{
 		"nombre":   "No Importa",
