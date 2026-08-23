@@ -83,6 +83,17 @@ describe('actualizarPlan', () => {
 
     expect(result).toEqual({ kind: 'not_found' })
   })
+
+  it('devuelve {kind:"validation_error", message} en 400 — valida AC-05', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ error: { code: 'VALIDATION_ERROR', message: 'datos inválidos' } }, 400),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await actualizarPlan(plan.id, datosValidos)
+
+    expect(result).toEqual({ kind: 'validation_error', message: 'datos inválidos' })
+  })
 })
 
 describe('eliminarPlan', () => {

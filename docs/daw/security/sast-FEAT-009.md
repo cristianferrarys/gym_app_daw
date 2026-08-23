@@ -5,6 +5,7 @@
 | Ticket | FEAT-009 |
 | Date | 2026-08-23 |
 | Scope | `frontend/src/features/planes/**` (18 archivos, Blocks 1-4) + `frontend/src/App.tsx`/`App.test.tsx` (Block 4) |
+| Re-scan | 2026-08-23 — corrective loop F-VER-03: 8 tests agregados a `usePlanes.test.ts` (10) y `planes.test.ts` (12), sin cambios de código de producción |
 
 ## Resultado
 
