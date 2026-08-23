@@ -1,0 +1,28 @@
+/* Misma planilla "scoreboard" que clientes/TablaClientes.module.css:
+ * encabezado en tinta oscura, texto mayúsculo trackeado. El estilo de fila y
+ * celda propiamente dicho vive en FilaPlan.module.css, ya que cada fila
+ * cambia de forma según su modo (lectura/edición). */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.thead {
+  background: var(--color-ink);
+}
+
+.th {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--color-primary-contrast);
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+}

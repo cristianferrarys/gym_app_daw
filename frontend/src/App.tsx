@@ -2,16 +2,26 @@ import { useState } from 'react'
 import { AppShell } from './features/shell/components/AppShell'
 import { HistorialPagosView } from './features/historial-pagos/components/HistorialPagosView'
 import { ClientesView } from './features/clientes/components/ClientesView'
+import { PlanesView } from './features/planes/components/PlanesView'
 import styles from './App.module.css'
 
-type Tab = 'pagos' | 'clientes'
+type Tab = 'pagos' | 'clientes' | 'planes'
 
 // Sin router (decisión de diseño confirmada en PLAN, spec Block 4): un
-// `useState` local basta para dos vistas. La vista inactiva se desmonta (no
-// se ocultan ambas con CSS) para que cada una dispare su propia carga
-// inicial recién cuando se activa.
+// `useState` local basta para las tres vistas. La vista inactiva se
+// desmonta (no se ocultan todas con CSS) para que cada una dispare su
+// propia carga inicial recién cuando se activa.
 function App() {
   const [tab, setTab] = useState<Tab>('pagos')
+
+  let vistaActiva
+  if (tab === 'pagos') {
+    vistaActiva = <HistorialPagosView />
+  } else if (tab === 'clientes') {
+    vistaActiva = <ClientesView />
+  } else {
+    vistaActiva = <PlanesView />
+  }
 
   return (
     <AppShell>
@@ -32,8 +42,16 @@ function App() {
         >
           Clientes
         </button>
+        <button
+          type="button"
+          className={styles.tab}
+          aria-pressed={tab === 'planes'}
+          onClick={() => setTab('planes')}
+        >
+          Planes
+        </button>
       </nav>
-      {tab === 'pagos' ? <HistorialPagosView /> : <ClientesView />}
+      {vistaActiva}
     </AppShell>
   )
 }
