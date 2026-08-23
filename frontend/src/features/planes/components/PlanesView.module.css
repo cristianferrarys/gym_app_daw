@@ -1,0 +1,51 @@
+/* Contenedor de la vista, mismo patrón que clientes/ClientesView.module.css:
+ * lienzo de página + banner de estado usando los tokens semánticos de
+ * tokens.css. Sin paginación (a diferencia de ClientesView) — TablaPlanes
+ * recibe siempre el listado completo. */
+
+.page {
+  font-family: var(--font-family-base);
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  min-height: 100vh;
+  padding: var(--space-8) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.status {
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-sm);
+  border-left: 4px solid transparent;
+}
+
+.statusLoading {
+  composes: status;
+  color: var(--color-state-loading);
+  background: var(--color-state-loading-bg);
+  border-left-color: var(--color-state-loading);
+}
+
+.statusError {
+  composes: status;
+  color: var(--color-state-error);
+  background: var(--color-state-error-bg);
+  border-left-color: var(--color-state-error);
+}
+
+.resultsSummary {
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+  margin: 0;
+}
