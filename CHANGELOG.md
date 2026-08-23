@@ -28,6 +28,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `planes` con clave primaria entera (no UUID — RNF-02 del PRD maestro solo aplica a
   `clientes`/`pagos`), sin FK todavía desde `pagos.plan_id` (se agrega en el futuro ticket de pagos
   admin). Sin dependencias nuevas.
+- FEAT-009: vista de frontend para el CRUD de planes de membresía (RF-11 a RF-14), consumiendo la
+  API que expuso FEAT-008. El administrador da de alta un plan, lo lista sin paginación (el
+  backend ya devuelve el listado completo), lo edita inline desde la tabla y lo elimina con
+  confirmación previa (`window.confirm`, sin dependencias nuevas). `App.tsx` gana un tercer tab
+  "Planes" junto a pagos y clientes. Replica el patrón de `clientes/` (result types sin
+  excepciones, hook de estado, componentes por responsabilidad).
 
 ### Changed
 
