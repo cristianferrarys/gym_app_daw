@@ -252,13 +252,13 @@ func TestPlanService_EliminarPlan_GenericError_PropagatesWrapped(t *testing.T) {
 	assert.NotErrorIs(t, err, services.ErrPlanNotFound)
 }
 
-// TestPlanService_EliminarPlan_TienePagos_PropagaErrPlanTienePagos valida
+// TestPlanService_EliminarPlan_TienePagos_TraduceErrPlanTienePagos valida
 // AC-09: cuando planRepo.Delete devuelve repository.ErrPlanTienePagos (FK
-// fk_pagos_plan violada), EliminarPlan lo propaga sin traducirlo — a
-// diferencia de repository.ErrPlanNotFound, que sí se traduce a
-// services.ErrPlanNotFound. El handler (Bloque 3) depende de recibir el
-// sentinel del paquete repository intacto para mapear a 409.
-func TestPlanService_EliminarPlan_TienePagos_PropagaErrPlanTienePagos(t *testing.T) {
+// fk_pagos_plan violada), EliminarPlan lo traduce a services.ErrPlanTienePagos
+// — mismo patrón de dos niveles que ya aplica a ErrPlanNotFound, y que el
+// handler (Bloque 3) usa para mapear a 409 sin importar el paquete
+// repository.
+func TestPlanService_EliminarPlan_TienePagos_TraduceErrPlanTienePagos(t *testing.T) {
 	repo := &fakePlanRepo{
 		deleteFn: func(ctx context.Context, id int) error {
 			return repository.ErrPlanTienePagos
@@ -268,5 +268,5 @@ func TestPlanService_EliminarPlan_TienePagos_PropagaErrPlanTienePagos(t *testing
 
 	err := svc.EliminarPlan(context.Background(), 1)
 
-	assert.ErrorIs(t, err, repository.ErrPlanTienePagos)
+	assert.ErrorIs(t, err, services.ErrPlanTienePagos)
 }

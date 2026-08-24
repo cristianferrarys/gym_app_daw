@@ -45,6 +45,9 @@ func New(
 		v1.GET("/planes", planHandler.ListarPlanes)
 		v1.PUT("/planes/:id", planHandler.ActualizarPlan)
 		v1.DELETE("/planes/:id", planHandler.EliminarPlan)
+		v1.POST("/pagos", pagoHandler.RegistrarPago)
+		v1.GET("/pagos", pagoHandler.ListarPagos)
+		v1.DELETE("/pagos/:id", pagoHandler.EliminarPago)
 	}
 
 	return engine

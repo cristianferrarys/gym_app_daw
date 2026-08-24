@@ -30,6 +30,8 @@ import (
 type fakePlanRepo struct {
 	createFn func(ctx context.Context, nombre string, precio float64, duracionDias int) (*models.Plan, error)
 
+	findByIDFn func(ctx context.Context, id int) (*models.Plan, error)
+
 	listPlanes []models.Plan
 	listTotal  int
 	listErr    error
@@ -41,6 +43,17 @@ type fakePlanRepo struct {
 func (f *fakePlanRepo) Create(ctx context.Context, nombre string, precio float64, duracionDias int) (*models.Plan, error) {
 	if f.createFn != nil {
 		return f.createFn(ctx, nombre, precio, duracionDias)
+	}
+	return nil, nil
+}
+
+// FindByID satisface repository.PlanRepository (agregado en FEAT-010, Block
+// 1) — no tiene tests propios en este paquete (los cubre
+// internal/repository/planes_test.go), solo existe para que fakePlanRepo
+// siga compilando.
+func (f *fakePlanRepo) FindByID(ctx context.Context, id int) (*models.Plan, error) {
+	if f.findByIDFn != nil {
+		return f.findByIDFn(ctx, id)
 	}
 	return nil, nil
 }
@@ -75,7 +88,7 @@ func newPlanRouterWithFake(planRepo *fakePlanRepo) *gin.Engine {
 	clienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
 	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(clienteRepo))
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
-	pagoHandler := handlers.NewPagoHandler(services.NewPagoService(clienteRepo, pagoRepo))
+	pagoHandler := handlers.NewPagoHandler(services.NewPagoService(clienteRepo, pagoRepo, planRepo))
 
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
@@ -301,6 +314,27 @@ func TestPlanHandler_EliminarPlan_NotFound(t *testing.T) {
 	var body errorDTO
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 	assert.Equal(t, "PLAN_NOT_FOUND", body.Error.Code)
+}
+
+// TestPlanHandler_EliminarPlan_ConPagosAsociados_Returns409 — 409
+// PLAN_TIENE_PAGOS, sin eliminar el plan — valida AC-09 (FEAT-010): la FK
+// fk_pagos_plan (ON DELETE RESTRICT) rechaza el DELETE cuando el plan tiene
+// al menos un pago asociado.
+func TestPlanHandler_EliminarPlan_ConPagosAsociados_Returns409(t *testing.T) {
+	repo := &fakePlanRepo{
+		deleteFn: func(ctx context.Context, id int) error {
+			return repository.ErrPlanTienePagos
+		},
+	}
+	engine := newPlanRouterWithFake(repo)
+
+	rec := doDelete(engine, "/api/v1/planes/1")
+
+	require.Equal(t, http.StatusConflict, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "PLAN_TIENE_PAGOS", body.Error.Code)
 }
 
 // TestPlanHandler_EliminarPlan_IDInvalido — 400, id no numérico.
