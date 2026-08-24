@@ -8,6 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/gymapp/backend/internal/models"
 	"github.com/gymapp/backend/internal/repository"
@@ -17,6 +20,11 @@ import (
 // codigo_acceso no corresponde a ningún socio. Desacopla a los callers
 // (handlers) del sentinel interno del repositorio.
 var ErrSocioNotFound = errors.New("socio not found")
+
+// ErrPagoNotFound es el error tipado que expone este paquete cuando el id de
+// pago no existe. Análogo a ErrPlanNotFound en planes.go — desacopla a los
+// callers (handlers) del sentinel interno del repositorio.
+var ErrPagoNotFound = errors.New("pago not found")
 
 const (
 	defaultPage = 1
@@ -35,16 +43,27 @@ type HistorialResult struct {
 	Total int
 }
 
-// PagoService orquesta la resolución de un socio por su código de acceso y
-// la consulta de su historial de pagos paginado.
+// ListarPagosResult es el DTO que retorna ListarPagos: la página de pagos
+// solicitada (administrado, sin filtro obligatorio de cliente) más el total
+// (sin paginar) — análogo a HistorialResult, pero para el CRUD administrado
+// de FEAT-010.
+type ListarPagosResult struct {
+	Pagos []models.Pago
+	Total int
+}
+
+// PagoService orquesta la resolución de un socio por su código de acceso, la
+// consulta de su historial de pagos paginado, y el CRUD administrado de
+// pagos (FEAT-010).
 type PagoService struct {
 	clienteRepo repository.ClienteRepository
 	pagoRepo    repository.PagoRepository
+	planRepo    repository.PlanRepository
 }
 
 // NewPagoService construye un PagoService a partir de sus dependencias.
-func NewPagoService(clienteRepo repository.ClienteRepository, pagoRepo repository.PagoRepository) *PagoService {
-	return &PagoService{clienteRepo: clienteRepo, pagoRepo: pagoRepo}
+func NewPagoService(clienteRepo repository.ClienteRepository, pagoRepo repository.PagoRepository, planRepo repository.PlanRepository) *PagoService {
+	return &PagoService{clienteRepo: clienteRepo, pagoRepo: pagoRepo, planRepo: planRepo}
 }
 
 // GetHistorial normaliza la paginación, resuelve al socio por su
@@ -93,4 +112,77 @@ func normalizeSize(size *int) int {
 		return maxSize
 	}
 	return *size
+}
+
+// RegistrarPago valida que el cliente y el plan referenciados existan y, si
+// ambos existen, crea el pago. Traduce
+// repository.ErrClienteNotFound/repository.ErrPlanNotFound a
+// ErrClienteNotFound/ErrPlanNotFound de este paquete — mismos sentinels que
+// ya usan CrearCliente/ActualizarPlan, mismo patrón de dos niveles que
+// EliminarPago aplica más abajo para ErrPagoNotFound. El handler (Bloque 3)
+// decide el código HTTP: para este endpoint específico, ambos sentinels
+// mapean a 400 VALIDATION_ERROR en vez del 404 que usan otros handlers —
+// excepción de diseño documentada en el spec (un cliente_id/plan_id
+// inexistente en el body de una creación es un error de validación del
+// payload, no un 404 de "recurso no encontrado por id de path"). No
+// revalida tipo/formato: eso ya lo hizo el binding de Gin.
+func (s *PagoService) RegistrarPago(ctx context.Context, clienteID uuid.UUID, planID int, monto float64, fechaPago, fechaVencimiento time.Time, metodoPago string) (*models.Pago, error) {
+	if _, err := s.clienteRepo.FindByID(ctx, clienteID); err != nil {
+		if errors.Is(err, repository.ErrClienteNotFound) {
+			return nil, ErrClienteNotFound
+		}
+		return nil, fmt.Errorf("registrar pago: resolve cliente: %w", err)
+	}
+
+	if _, err := s.planRepo.FindByID(ctx, planID); err != nil {
+		if errors.Is(err, repository.ErrPlanNotFound) {
+			return nil, ErrPlanNotFound
+		}
+		return nil, fmt.Errorf("registrar pago: resolve plan: %w", err)
+	}
+
+	pago, err := s.pagoRepo.Create(ctx, models.Pago{
+		ClienteID:        clienteID,
+		PlanID:           planID,
+		Monto:            monto,
+		FechaPago:        fechaPago,
+		MetodoPago:       metodoPago,
+		FechaVencimiento: fechaVencimiento,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("registrar pago: %w", err)
+	}
+
+	return pago, nil
+}
+
+// ListarPagos normaliza la paginación (mismo helper/defaults que
+// GetHistorial) y delega a pagoRepo.List. clienteID nil lista todos los
+// pagos del gimnasio (uso administrado, FEAT-010); no nil filtra por ese
+// cliente.
+func (s *PagoService) ListarPagos(ctx context.Context, clienteID *uuid.UUID, page, size *int) (*ListarPagosResult, error) {
+	normPage := normalizePage(page)
+	normSize := normalizeSize(size)
+
+	pagos, total, err := s.pagoRepo.List(ctx, clienteID, normPage, normSize)
+	if err != nil {
+		return nil, fmt.Errorf("listar pagos: %w", err)
+	}
+
+	return &ListarPagosResult{Pagos: pagos, Total: total}, nil
+}
+
+// EliminarPago elimina un pago existente. Traduce
+// repository.ErrPagoNotFound -> ErrPagoNotFound; cualquier otro error se
+// envuelve y propaga sin traducir — mismo patrón que
+// PlanService.EliminarPlan.
+func (s *PagoService) EliminarPago(ctx context.Context, id uuid.UUID) error {
+	err := s.pagoRepo.Delete(ctx, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrPagoNotFound) {
+			return ErrPagoNotFound
+		}
+		return fmt.Errorf("eliminar pago: %w", err)
+	}
+	return nil
 }
