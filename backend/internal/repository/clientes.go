@@ -40,6 +40,7 @@ const uniqueViolation = "23505"
 // ticket.
 type ClienteRepository interface {
 	FindByCodigoAcceso(ctx context.Context, codigo string) (*models.Cliente, error)
+	FindByID(ctx context.Context, id uuid.UUID) (*models.Cliente, error)
 	Create(ctx context.Context, nombre, email, telefono, codigoAcceso string) (*models.Cliente, error)
 	List(ctx context.Context, page, size int) ([]models.Cliente, int, error)
 	UpdateDatos(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error)
@@ -77,6 +78,31 @@ func (r *pgClienteRepository) FindByCodigoAcceso(ctx context.Context, codigo str
 			return nil, ErrClienteNotFound
 		}
 		return nil, fmt.Errorf("find cliente by codigo_acceso: %w", err)
+	}
+
+	return &c, nil
+}
+
+// FindByID busca un cliente por su id (UUID). Retorna ErrClienteNotFound
+// cuando no hay filas (mapeo de pgx.ErrNoRows) — usado por
+// PagoService.RegistrarPago (FEAT-010, Bloque 2) para validar que el
+// cliente_id de un pago existe antes de insertarlo.
+func (r *pgClienteRepository) FindByID(ctx context.Context, id uuid.UUID) (*models.Cliente, error) {
+	const query = `
+		SELECT id, nombre, email, telefono, codigo_acceso, estado
+		FROM clientes
+		WHERE id = $1
+	`
+
+	var c models.Cliente
+	err := r.pool.QueryRow(ctx, query, id).Scan(
+		&c.ID, &c.Nombre, &c.Email, &c.Telefono, &c.CodigoAcceso, &c.Estado,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrClienteNotFound
+		}
+		return nil, fmt.Errorf("find cliente by id: %w", err)
 	}
 
 	return &c, nil

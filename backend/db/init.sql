@@ -42,6 +42,21 @@ CREATE TABLE IF NOT EXISTS planes (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Seed de planes con ids fijos 1/2 (FEAT-010): debe insertarse ANTES del
+-- seed de `pagos` de más abajo, que referencia plan_id 1/2 y ahora está
+-- respaldado por la FK fk_pagos_plan agregada al final de este archivo. El
+-- setval es necesario porque planes.id es SERIAL: insertar ids explícitos
+-- (1, 2) no avanza la secuencia interna, y sin este ajuste el próximo
+-- INSERT sin id explícito (p. ej. desde POST /api/v1/planes, FEAT-008)
+-- intentaría reusar el id 1 y fallaría contra el PRIMARY KEY.
+INSERT INTO planes (id, nombre, precio, duracion_dias)
+VALUES
+    (1, 'Mensual', 5000.00, 30),
+    (2, 'Trimestral', 12000.00, 90)
+ON CONFLICT (id) DO NOTHING;
+
+SELECT setval(pg_get_serial_sequence('planes', 'id'), GREATEST((SELECT MAX(id) FROM planes), 1));
+
 -- Seed: UUIDs fijos + ON CONFLICT (id) DO NOTHING → idempotente (AC-07).
 --
 -- Socio A (AAA111): 2 pagos.
@@ -74,3 +89,21 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Socio C: sin pagos (historial vacío deliberado).
+
+-- FK pagos.plan_id -> planes.id (FEAT-010, FR-06): cierra la deuda de
+-- integridad referencial diferida en FEAT-008. Va al final del archivo
+-- porque valida las filas ya insertadas de `pagos` contra `planes`, que para
+-- entonces ya tiene las filas 1/2 sembradas arriba. Postgres no soporta
+-- ADD CONSTRAINT IF NOT EXISTS; este bloque DO $$ con pg_constraint es el
+-- único guard idempotente real.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_pagos_plan'
+    ) THEN
+        ALTER TABLE pagos
+            ADD CONSTRAINT fk_pagos_plan
+            FOREIGN KEY (plan_id) REFERENCES planes(id)
+            ON DELETE RESTRICT;
+    END IF;
+END $$;
