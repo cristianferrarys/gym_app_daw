@@ -34,6 +34,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   confirmación previa (`window.confirm`, sin dependencias nuevas). `App.tsx` gana un tercer tab
   "Planes" junto a pagos y clientes. Replica el patrón de `clientes/` (result types sin
   excepciones, hook de estado, componentes por responsabilidad).
+- FEAT-010: pagos administrados en el backend (RF-15, RF-16, RF-17). Agrega
+  `POST/GET /api/v1/pagos` + `DELETE /api/v1/pagos/{id}` para que el administrador registre un
+  pago para cualquier socio (asociado a un plan existente), liste todos los pagos con filtro
+  opcional por `cliente_id`, y elimine un pago. `pagos.plan_id` gana la FK a `planes` que quedó
+  pendiente desde FEAT-008 (cierra el riesgo R-05 de ese threat model): eliminar un plan con pagos
+  asociados responde 409 en vez de romper la integridad referencial. Sin dependencias nuevas.
 
 ### Changed
 
