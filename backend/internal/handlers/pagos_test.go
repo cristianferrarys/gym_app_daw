@@ -711,9 +711,47 @@ func TestPagoHandler_EliminarPago_NotFound(t *testing.T) {
 	assert.Equal(t, "PAGO_NOT_FOUND", body.Error.Code)
 }
 
+// TestPagoHandler_EliminarPago_IDInvalido — 400, id no parseable como UUID —
+// mismo patrón que TestPlanHandler_EliminarPlan_IDInvalido (planes_test.go).
+func TestPagoHandler_EliminarPago_IDInvalido(t *testing.T) {
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, &fakePagoRepo{}, &fakePlanRepo{})
+
+	rec := doDelete(engine, "/api/v1/pagos/no-es-un-uuid")
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "VALIDATION_ERROR", body.Error.Code)
+}
+
+// TestPagoHandler_EliminarPago_RepositoryFailure_Returns500 — un error
+// genérico (no-sentinel) del repositorio se traduce en 500 INTERNAL_ERROR sin
+// filtrar el detalle interno en el body — mismo patrón que
+// TestPlanHandler_RepositoryFailure_Returns500 (planes_test.go).
+func TestPagoHandler_EliminarPago_RepositoryFailure_Returns500(t *testing.T) {
+	pagoRepo := &fakePagoRepo{
+		deleteFn: func(ctx context.Context, id uuid.UUID) error {
+			return errors.New("connection reset by peer")
+		},
+	}
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, pagoRepo, &fakePlanRepo{})
+
+	rec := doDelete(engine, "/api/v1/pagos/"+uuid.New().String())
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "INTERNAL_ERROR", body.Error.Code)
+	assert.NotContains(t, body.Error.Message, "connection reset by peer",
+		"el mensaje de error no debe filtrar el detalle interno")
+}
+
 // TestPagoHandler_RegistrarPago_InvalidData_Returns400 — monto<=0,
-// metodo_pago fuera del whitelist, o fechas ausentes -> 400 VALIDATION_ERROR
-// sin llegar al service — valida AC-08.
+// metodo_pago fuera del whitelist, o fechas ausentes/mal formadas -> 400
+// VALIDATION_ERROR sin llegar al service — valida AC-08 completo (el PRD
+// exige cubrir tanto la ausencia como el formato inválido de las fechas).
 func TestPagoHandler_RegistrarPago_InvalidData_Returns400(t *testing.T) {
 	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, &fakePagoRepo{}, &fakePlanRepo{})
 
@@ -727,9 +765,11 @@ func TestPagoHandler_RegistrarPago_InvalidData_Returns400(t *testing.T) {
 	}
 
 	cases := map[string]map[string]interface{}{
-		"monto <= 0":           withOverride(base, "monto", 0),
-		"metodo_pago inválido": withOverride(base, "metodo_pago", "cheque"),
-		"fecha_pago ausente":   withoutKey(base, "fecha_pago"),
+		"monto <= 0":                    withOverride(base, "monto", 0),
+		"metodo_pago inválido":          withOverride(base, "metodo_pago", "cheque"),
+		"fecha_pago ausente":            withoutKey(base, "fecha_pago"),
+		"fecha_pago mal formada":        withOverride(base, "fecha_pago", "23-08-2026"),
+		"fecha_vencimiento mal formada": withOverride(base, "fecha_vencimiento", "no-es-una-fecha"),
 	}
 
 	for name, payload := range cases {

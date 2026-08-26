@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -268,6 +269,66 @@ func TestRegistrarPago_PlanInexistente_DevuelveErrPlanNotFound_SinCrearPago(t *t
 	assert.Nil(t, pago)
 	assert.ErrorIs(t, err, services.ErrPlanNotFound)
 	assert.False(t, createCalled, "pagoRepo.Create no debe llamarse si el plan no existe")
+}
+
+// TestRegistrarPago_ClienteRepoGenericError_PropagatesWrapped valida que un
+// error genérico (no-sentinel) de clienteRepo.FindByID se propaga envuelto,
+// sin traducirse a services.ErrClienteNotFound — mismo patrón que
+// TestPlanService_CrearPlan_GenericError_PropagatesWrapped (planes_test.go).
+func TestRegistrarPago_ClienteRepoGenericError_PropagatesWrapped(t *testing.T) {
+	dbErr := errors.New("some db failure")
+	clienteRepo := &fakeClienteRepo{err: dbErr}
+	planRepo := &fakePlanRepo{}
+	pagoRepo := &fakePagoRepo{}
+	svc := services.NewPagoService(clienteRepo, pagoRepo, planRepo)
+
+	pago, err := svc.RegistrarPago(context.Background(), uuid.New(), 1, 5000, time.Now(), time.Now(), "efectivo")
+
+	assert.Nil(t, pago)
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, services.ErrClienteNotFound)
+}
+
+// TestRegistrarPago_PlanRepoGenericError_PropagatesWrapped valida que un
+// error genérico (no-sentinel) de planRepo.FindByID se propaga envuelto, sin
+// traducirse a services.ErrPlanNotFound.
+func TestRegistrarPago_PlanRepoGenericError_PropagatesWrapped(t *testing.T) {
+	cliente := &models.Cliente{ID: uuid.New()}
+	dbErr := errors.New("some db failure")
+	clienteRepo := &fakeClienteRepo{cliente: cliente}
+	planRepo := &fakePlanRepo{findByIDFn: func(ctx context.Context, id int) (*models.Plan, error) {
+		return nil, dbErr
+	}}
+	pagoRepo := &fakePagoRepo{}
+	svc := services.NewPagoService(clienteRepo, pagoRepo, planRepo)
+
+	pago, err := svc.RegistrarPago(context.Background(), cliente.ID, 1, 5000, time.Now(), time.Now(), "efectivo")
+
+	assert.Nil(t, pago)
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, services.ErrPlanNotFound)
+}
+
+// TestRegistrarPago_PagoRepoGenericError_PropagatesWrapped valida que un
+// error genérico de pagoRepo.Create (ya validados cliente y plan) se propaga
+// envuelto.
+func TestRegistrarPago_PagoRepoGenericError_PropagatesWrapped(t *testing.T) {
+	cliente := &models.Cliente{ID: uuid.New()}
+	plan := &models.Plan{ID: 1}
+	dbErr := errors.New("some db failure")
+	clienteRepo := &fakeClienteRepo{cliente: cliente}
+	planRepo := &fakePlanRepo{findByIDFn: func(ctx context.Context, id int) (*models.Plan, error) {
+		return plan, nil
+	}}
+	pagoRepo := &fakePagoRepo{createFn: func(ctx context.Context, pago models.Pago) (*models.Pago, error) {
+		return nil, dbErr
+	}}
+	svc := services.NewPagoService(clienteRepo, pagoRepo, planRepo)
+
+	pago, err := svc.RegistrarPago(context.Background(), cliente.ID, 1, 5000, time.Now(), time.Now(), "efectivo")
+
+	assert.Nil(t, pago)
+	require.Error(t, err)
 }
 
 // TestListarPagos_SinFiltro_DevuelveTodos valida AC-02: sin clienteID,

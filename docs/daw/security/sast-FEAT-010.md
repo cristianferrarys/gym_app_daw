@@ -79,3 +79,16 @@ Se corrigió agregando `services.ErrPlanTienePagos` (traducido en `PlanService.E
 mismo patrón que `ErrPlanNotFound`), y el handler ya no importa `repository`. El fix quedó
 verificado en Block 3 (`daw-arch-auditor`, PASSED tras la corrección) y no afecta el contrato HTTP
 observable (sigue siendo 409 `PLAN_TIENE_PAGOS`).
+
+## Re-scan — corrective loop (F-VER-03/F-VER-04)
+
+| Field | Value |
+|-------|-------|
+| Date | 2026-08-24 |
+| Scope | `backend/internal/services/pagos_test.go` (+3 tests: error genérico envuelto en `RegistrarPago` — clienteRepo, planRepo, pagoRepo.Create), `backend/internal/handlers/pagos_test.go` (+2 tests: sad-paths de fecha malformada / id UUID inválido, +1 test: 500 genérico en `EliminarPago`) |
+
+Ningún archivo de producción cambió respecto del scan anterior — solo tests nuevos, todos con datos
+sintéticos (`errors.New("some db failure")`, `errors.New("connection reset by peer")`, UUIDs
+generados con `uuid.New()`). Sin secretos, sin SQL/comandos construidos desde estos tests, sin
+logging de datos sensibles nuevo. F-SAST-01 a F-SAST-19 no aplican sobre código de test que no toca
+ninguna de esas superficies — **PASSED**, 0 vulnerabilidades, 0 supresiones.
