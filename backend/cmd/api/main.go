@@ -50,11 +50,11 @@ func main() {
 
 	clienteRepo := repository.NewClienteRepository(pool)
 	pagoRepo := repository.NewPagoRepository(pool)
-	pagoService := services.NewPagoService(clienteRepo, pagoRepo)
+	planRepo := repository.NewPlanRepository(pool)
+	pagoService := services.NewPagoService(clienteRepo, pagoRepo, planRepo)
 	pagoHandler := handlers.NewPagoHandler(pagoService)
 	clienteService := services.NewClienteService(clienteRepo)
 	clienteHandler := handlers.NewClienteHandler(clienteService)
-	planRepo := repository.NewPlanRepository(pool)
 	planService := services.NewPlanService(planRepo)
 	planHandler := handlers.NewPlanHandler(planService)
 

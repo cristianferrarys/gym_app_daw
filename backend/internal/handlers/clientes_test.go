@@ -31,7 +31,8 @@ import (
 func newClienteIntegrationRouter() *gin.Engine {
 	clienteRepo := repository.NewClienteRepository(testPool)
 	pagoRepo := repository.NewPagoRepository(testPool)
-	pagoSvc := services.NewPagoService(clienteRepo, pagoRepo)
+	planRepo := repository.NewPlanRepository(testPool)
+	pagoSvc := services.NewPagoService(clienteRepo, pagoRepo, planRepo)
 	pagoHandler := handlers.NewPagoHandler(pagoSvc)
 	clienteSvc := services.NewClienteService(clienteRepo)
 	clienteHandler := handlers.NewClienteHandler(clienteSvc)
@@ -409,7 +410,7 @@ func newClienteRouterWithFake(clienteRepo *fakeClienteRepo) *gin.Engine {
 
 	pagoClienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
-	pagoHandler := handlers.NewPagoHandler(services.NewPagoService(pagoClienteRepo, pagoRepo))
+	pagoHandler := handlers.NewPagoHandler(services.NewPagoService(pagoClienteRepo, pagoRepo, &fakePlanRepo{}))
 
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})
@@ -600,7 +601,7 @@ func TestClienteHandler_RepositoryFailure_Returns500(t *testing.T) {
 
 	pagoClienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
-	pagoHandler := handlers.NewPagoHandler(services.NewPagoService(pagoClienteRepo, pagoRepo))
+	pagoHandler := handlers.NewPagoHandler(services.NewPagoService(pagoClienteRepo, pagoRepo, &fakePlanRepo{}))
 
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
 	cors := middleware.CORS([]string{"http://localhost:3000"})

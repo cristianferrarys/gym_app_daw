@@ -22,6 +22,11 @@ import (
 type fakePlanRepo struct {
 	createFn func(ctx context.Context, nombre string, precio float64, duracionDias int) (*models.Plan, error)
 
+	// findByIDFn es un func-opcional para FindByID (usado por
+	// PagoService.RegistrarPago, Bloque 2, para validar que el plan_id de un
+	// pago existe antes de insertarlo).
+	findByIDFn func(ctx context.Context, id int) (*models.Plan, error)
+
 	listPlanes []models.Plan
 	listTotal  int
 	listErr    error
@@ -33,6 +38,13 @@ type fakePlanRepo struct {
 func (f *fakePlanRepo) Create(ctx context.Context, nombre string, precio float64, duracionDias int) (*models.Plan, error) {
 	if f.createFn != nil {
 		return f.createFn(ctx, nombre, precio, duracionDias)
+	}
+	return nil, nil
+}
+
+func (f *fakePlanRepo) FindByID(ctx context.Context, id int) (*models.Plan, error) {
+	if f.findByIDFn != nil {
+		return f.findByIDFn(ctx, id)
 	}
 	return nil, nil
 }
@@ -238,4 +250,23 @@ func TestPlanService_EliminarPlan_GenericError_PropagatesWrapped(t *testing.T) {
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, services.ErrPlanNotFound)
+}
+
+// TestPlanService_EliminarPlan_TienePagos_TraduceErrPlanTienePagos valida
+// AC-09: cuando planRepo.Delete devuelve repository.ErrPlanTienePagos (FK
+// fk_pagos_plan violada), EliminarPlan lo traduce a services.ErrPlanTienePagos
+// — mismo patrón de dos niveles que ya aplica a ErrPlanNotFound, y que el
+// handler (Bloque 3) usa para mapear a 409 sin importar el paquete
+// repository.
+func TestPlanService_EliminarPlan_TienePagos_TraduceErrPlanTienePagos(t *testing.T) {
+	repo := &fakePlanRepo{
+		deleteFn: func(ctx context.Context, id int) error {
+			return repository.ErrPlanTienePagos
+		},
+	}
+	svc := services.NewPlanService(repo)
+
+	err := svc.EliminarPlan(context.Background(), 1)
+
+	assert.ErrorIs(t, err, services.ErrPlanTienePagos)
 }

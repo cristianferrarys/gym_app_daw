@@ -9,19 +9,31 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/gymapp/backend/internal/models"
 )
 
 // ErrPlanNotFound es el sentinel retornado cuando no existe ningún plan para
-// el id consultado en Update/Delete.
+// el id consultado en Update/Delete/FindByID.
 var ErrPlanNotFound = errors.New("plan not found")
 
+// ErrPlanTienePagos es el sentinel retornado por Delete cuando el plan tiene
+// al menos un pago asociado — violación de la FK fk_pagos_plan (ON DELETE
+// RESTRICT, FEAT-010, ver db/init.sql). El caller (PlanService.EliminarPlan)
+// lo propaga sin traducir; el handler responde 409 (Bloque 3).
+var ErrPlanTienePagos = errors.New("plan has associated pagos")
+
+// foreignKeyViolation es el código SQLSTATE de Postgres para
+// "foreign_key_violation".
+const foreignKeyViolation = "23503"
+
 // PlanRepository define el acceso a la tabla `planes`: alta, listado
-// completo (sin paginar, NFR-04), actualización y baja.
+// completo (sin paginar, NFR-04), búsqueda por id, actualización y baja.
 type PlanRepository interface {
 	Create(ctx context.Context, nombre string, precio float64, duracionDias int) (*models.Plan, error)
+	FindByID(ctx context.Context, id int) (*models.Plan, error)
 	List(ctx context.Context) ([]models.Plan, int, error)
 	Update(ctx context.Context, id int, nombre string, precio float64, duracionDias int) (*models.Plan, error)
 	Delete(ctx context.Context, id int) error
@@ -55,6 +67,29 @@ func (r *pgPlanRepository) Create(ctx context.Context, nombre string, precio flo
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create plan: %w", err)
+	}
+
+	return &p, nil
+}
+
+// FindByID busca un plan por su id. Retorna ErrPlanNotFound cuando no hay
+// filas (mapeo de pgx.ErrNoRows) — usado por PagoService.RegistrarPago
+// (FEAT-010, Bloque 2) para validar que el plan_id de un pago existe antes de
+// insertarlo.
+func (r *pgPlanRepository) FindByID(ctx context.Context, id int) (*models.Plan, error) {
+	const query = `
+		SELECT id, nombre, precio, duracion_dias
+		FROM planes
+		WHERE id = $1
+	`
+
+	var p models.Plan
+	err := r.pool.QueryRow(ctx, query, id).Scan(&p.ID, &p.Nombre, &p.Precio, &p.DuracionDias)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrPlanNotFound
+		}
+		return nil, fmt.Errorf("find plan by id: %w", err)
 	}
 
 	return &p, nil
@@ -124,12 +159,24 @@ func (r *pgPlanRepository) Update(ctx context.Context, id int, nombre string, pr
 
 // Delete elimina un plan existente. Un DELETE sin RETURNING no produce
 // pgx.ErrNoRows ante 0 filas afectadas (a diferencia de Update) — se
-// verifica CommandTag.RowsAffected() para detectar el caso not-found.
+// verifica CommandTag.RowsAffected() para detectar el caso not-found. Si el
+// plan tiene pagos asociados, la FK fk_pagos_plan (ON DELETE RESTRICT)
+// rechaza el DELETE con 23503 — se traduce a ErrPlanTienePagos siguiendo el
+// mismo patrón que ClienteRepository.Create traduce 23505 a
+// ErrCodigoAccesoTaken/ErrEmailTaken, para que el error crudo de Postgres
+// nunca salga de este paquete.
 func (r *pgPlanRepository) Delete(ctx context.Context, id int) error {
 	const query = `DELETE FROM planes WHERE id = $1`
 
 	tag, err := r.pool.Exec(ctx, query, id)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+			switch pgErr.ConstraintName {
+			case "fk_pagos_plan":
+				return ErrPlanTienePagos
+			}
+		}
 		return fmt.Errorf("delete plan: %w", err)
 	}
 	if tag.RowsAffected() == 0 {

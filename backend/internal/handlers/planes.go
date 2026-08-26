@@ -128,6 +128,12 @@ func (h *PlanHandler) EliminarPlan(c *gin.Context) {
 			apierr.Error(c, http.StatusNotFound, "PLAN_NOT_FOUND", "no existe ningún plan con ese id")
 			return
 		}
+		if errors.Is(err, services.ErrPlanTienePagos) {
+			// El plan tiene al menos un pago asociado (violación de
+			// fk_pagos_plan, ON DELETE RESTRICT — FEAT-010).
+			apierr.Error(c, http.StatusConflict, "PLAN_TIENE_PAGOS", "el plan tiene pagos asociados y no puede eliminarse")
+			return
+		}
 		log.Printf("eliminar plan: %v", err)
 		apierr.Error(c, http.StatusInternalServerError, "INTERNAL_ERROR", "ocurrió un error interno")
 		return

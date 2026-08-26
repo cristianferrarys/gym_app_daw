@@ -164,3 +164,75 @@ func TestPlanRepository_Delete_NotFound(t *testing.T) {
 
 	assert.True(t, errors.Is(err, repository.ErrPlanNotFound), "expected ErrPlanNotFound, got %v", err)
 }
+
+// --- Tests FEAT-010 Bloque 1: FindByID y Delete con FK a pagos ---
+
+// TestPlanRepository_FindByID_Found valida que FindByID retorna el plan
+// existente — usado por PagoService.RegistrarPago (Bloque 2) para validar
+// que el plan_id de un pago existe antes de insertarlo.
+func TestPlanRepository_FindByID_Found(t *testing.T) {
+	repo := repository.NewPlanRepository(testPool)
+	plan := createTestPlan(t, repo, "Plan FindByID", 15000, 30)
+
+	found, err := repo.FindByID(context.Background(), plan.ID)
+
+	require.NoError(t, err)
+	require.NotNil(t, found)
+	assert.Equal(t, plan.ID, found.ID)
+	assert.Equal(t, "Plan FindByID", found.Nombre)
+}
+
+// TestPlanRepository_FindByID_NotFound valida el sad path: un id sin plan
+// asociado responde ErrPlanNotFound.
+func TestPlanRepository_FindByID_NotFound(t *testing.T) {
+	repo := repository.NewPlanRepository(testPool)
+
+	plan, err := repo.FindByID(context.Background(), -1)
+
+	assert.Nil(t, plan)
+	assert.True(t, errors.Is(err, repository.ErrPlanNotFound), "expected ErrPlanNotFound, got %v", err)
+}
+
+// TestPlanRepository_Delete_ConPagosAsociados_ReturnsErrPlanTienePagos valida
+// AC-09: un plan con al menos un pago asociado no se puede eliminar — la FK
+// fk_pagos_plan (ON DELETE RESTRICT) rechaza el DELETE con 23503, traducido
+// a ErrPlanTienePagos. Ni el plan ni el pago quedan afectados.
+func TestPlanRepository_Delete_ConPagosAsociados_ReturnsErrPlanTienePagos(t *testing.T) {
+	ctx := context.Background()
+	planRepo := repository.NewPlanRepository(testPool)
+	clienteRepo := repository.NewClienteRepository(testPool)
+	pagoRepo := repository.NewPagoRepository(testPool)
+
+	plan := createTestPlan(t, planRepo, "Plan Con Pagos Asociados", 15000, 30)
+	cliente := createTestCliente(t, clienteRepo, "Cliente Con Pago Asociado", uniqueEmail(), "+54-11-8500-0001", uniqueCodigo())
+	pago := createTestPago(t, pagoRepo, cliente.ID, plan.ID, 15000, "efectivo")
+
+	err := planRepo.Delete(ctx, plan.ID)
+
+	assert.True(t, errors.Is(err, repository.ErrPlanTienePagos), "expected ErrPlanTienePagos, got %v", err)
+
+	found, findErr := planRepo.FindByID(ctx, plan.ID)
+	require.NoError(t, findErr, "el plan no debe eliminarse cuando Delete devuelve ErrPlanTienePagos")
+	assert.Equal(t, plan.ID, found.ID)
+
+	var pagoCount int
+	countErr := testPool.QueryRow(ctx, "SELECT COUNT(*) FROM pagos WHERE id = $1", pago.ID).Scan(&pagoCount)
+	require.NoError(t, countErr)
+	assert.Equal(t, 1, pagoCount, "el pago no debe eliminarse cuando Delete del plan devuelve ErrPlanTienePagos")
+}
+
+// TestPlanRepository_Delete_SinPagosAsociados_Success valida AC-10: un plan
+// sin pagos asociados se elimina normalmente (200), sin regresión sobre el
+// comportamiento de FEAT-008 tras agregar la FK fk_pagos_plan.
+func TestPlanRepository_Delete_SinPagosAsociados_Success(t *testing.T) {
+	ctx := context.Background()
+	repo := repository.NewPlanRepository(testPool)
+	plan, err := repo.Create(ctx, "Plan Sin Pagos Asociados", 15000, 30)
+	require.NoError(t, err)
+
+	err = repo.Delete(ctx, plan.ID)
+	require.NoError(t, err)
+
+	_, err = repo.FindByID(ctx, plan.ID)
+	assert.True(t, errors.Is(err, repository.ErrPlanNotFound), "expected ErrPlanNotFound after delete, got %v", err)
+}

@@ -14,6 +14,13 @@ import (
 // repositorio.
 var ErrPlanNotFound = errors.New("plan not found")
 
+// ErrPlanTienePagos es el error tipado que expone este paquete cuando el
+// plan no puede eliminarse porque tiene pagos asociados (FK
+// pagos.plan_id -> planes.id, ON DELETE RESTRICT — FEAT-010). Desacopla a
+// los callers (handlers) del sentinel interno del repositorio, mismo
+// criterio que ErrPlanNotFound.
+var ErrPlanTienePagos = errors.New("plan tiene pagos asociados")
+
 // PlanService orquesta la creación, listado, actualización y baja de planes
 // sobre el repositorio. Sin lógica de negocio adicional: a diferencia de
 // ClienteService.CrearCliente (que reintenta la generación de
@@ -63,13 +70,17 @@ func (s *PlanService) ActualizarPlan(ctx context.Context, id int, nombre string,
 }
 
 // EliminarPlan elimina un plan existente. Traduce
-// repository.ErrPlanNotFound -> ErrPlanNotFound; cualquier otro error se
+// repository.ErrPlanNotFound -> ErrPlanNotFound y
+// repository.ErrPlanTienePagos -> ErrPlanTienePagos; cualquier otro error se
 // envuelve y propaga sin traducir.
 func (s *PlanService) EliminarPlan(ctx context.Context, id int) error {
 	err := s.repo.Delete(ctx, id)
 	if err != nil {
 		if errors.Is(err, repository.ErrPlanNotFound) {
 			return ErrPlanNotFound
+		}
+		if errors.Is(err, repository.ErrPlanTienePagos) {
+			return ErrPlanTienePagos
 		}
 		return fmt.Errorf("eliminar plan: %w", err)
 	}

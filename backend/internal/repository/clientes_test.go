@@ -274,3 +274,34 @@ func TestUpdateEstado_NotFound_ReturnsErrClienteNotFound(t *testing.T) {
 	assert.Nil(t, cliente)
 	assert.True(t, errors.Is(err, repository.ErrClienteNotFound), "expected ErrClienteNotFound, got %v", err)
 }
+
+// TestFindByID_Found valida que FindByID (FEAT-010 Bloque 1) retorna el
+// cliente correcto por id — usado por PagoService.RegistrarPago (Bloque 2)
+// para validar que el cliente_id de un pago existe antes de insertarlo.
+func TestFindByID_Found(t *testing.T) {
+	repo := repository.NewClienteRepository(testPool)
+	ctx := context.Background()
+
+	cliente, err := repo.FindByCodigoAcceso(ctx, "AAA111")
+	require.NoError(t, err)
+
+	found, err := repo.FindByID(ctx, cliente.ID)
+
+	require.NoError(t, err)
+	require.NotNil(t, found)
+	assert.Equal(t, cliente.ID, found.ID)
+	assert.Equal(t, "Socio A", found.Nombre)
+	assert.Equal(t, "socio.a@example.com", found.Email)
+}
+
+// TestFindByID_NotFound valida el sad path: un id sin cliente asociado
+// responde ErrClienteNotFound.
+func TestFindByID_NotFound(t *testing.T) {
+	repo := repository.NewClienteRepository(testPool)
+	ctx := context.Background()
+
+	cliente, err := repo.FindByID(ctx, uuid.New())
+
+	assert.Nil(t, cliente)
+	assert.True(t, errors.Is(err, repository.ErrClienteNotFound), "expected ErrClienteNotFound, got %v", err)
+}

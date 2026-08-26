@@ -95,7 +95,8 @@ func loadDotEnvIfMissing() {
 func newIntegrationRouter() *gin.Engine {
 	clienteRepo := repository.NewClienteRepository(testPool)
 	pagoRepo := repository.NewPagoRepository(testPool)
-	svc := services.NewPagoService(clienteRepo, pagoRepo)
+	planRepo := repository.NewPlanRepository(testPool)
+	svc := services.NewPagoService(clienteRepo, pagoRepo, planRepo)
 	h := handlers.NewPagoHandler(svc)
 	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(clienteRepo))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
@@ -110,7 +111,7 @@ func newIntegrationRouter() *gin.Engine {
 func newRouterWithCORS(allowedOrigins []string) *gin.Engine {
 	clienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
-	svc := services.NewPagoService(clienteRepo, pagoRepo)
+	svc := services.NewPagoService(clienteRepo, pagoRepo, &fakePlanRepo{})
 	h := handlers.NewPagoHandler(svc)
 	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
@@ -279,9 +280,20 @@ type fakeClienteRepo struct {
 	listErr        error
 	updateDatosFn  func(ctx context.Context, id uuid.UUID, nombre, email, telefono string) (*models.Cliente, error)
 	updateEstadoFn func(ctx context.Context, id uuid.UUID, estado string) (*models.Cliente, error)
+	findByIDFn     func(ctx context.Context, id uuid.UUID) (*models.Cliente, error)
 }
 
 func (f *fakeClienteRepo) FindByCodigoAcceso(ctx context.Context, codigo string) (*models.Cliente, error) {
+	return f.cliente, f.err
+}
+
+// FindByID satisface repository.ClienteRepository (agregado en FEAT-010,
+// Block 1) — usado por PagoService.RegistrarPago (Block 2/3) para validar
+// que el cliente_id de un pago existe.
+func (f *fakeClienteRepo) FindByID(ctx context.Context, id uuid.UUID) (*models.Cliente, error) {
+	if f.findByIDFn != nil {
+		return f.findByIDFn(ctx, id)
+	}
 	return f.cliente, f.err
 }
 
@@ -314,10 +326,45 @@ type fakePagoRepo struct {
 	pagos []models.Pago
 	total int
 	err   error
+
+	createFn func(ctx context.Context, pago models.Pago) (*models.Pago, error)
+	deleteFn func(ctx context.Context, id uuid.UUID) error
+	listFn   func(ctx context.Context, clienteID *uuid.UUID, page, size int) ([]models.Pago, int, error)
 }
 
 func (f *fakePagoRepo) ListByClienteID(ctx context.Context, clienteID uuid.UUID, page, size int) ([]models.Pago, int, error) {
 	return f.pagos, f.total, f.err
+}
+
+// Create satisface repository.PagoRepository (agregado en FEAT-010, Block 1)
+// — no tiene tests propios en este paquete (los cubre
+// internal/repository/pagos_test.go y internal/services/pagos_test.go), solo
+// existe para que fakePagoRepo siga compilando en los tests de este paquete
+// que no ejercitan RegistrarPago.
+func (f *fakePagoRepo) Create(ctx context.Context, pago models.Pago) (*models.Pago, error) {
+	if f.createFn != nil {
+		return f.createFn(ctx, pago)
+	}
+	return nil, nil
+}
+
+// List satisface repository.PagoRepository — usado por
+// PagoHandler.ListarPagos. listFn permite capturar/filtrar por el clienteID
+// que reenvía el handler (AC-03), cuando el test lo necesita.
+func (f *fakePagoRepo) List(ctx context.Context, clienteID *uuid.UUID, page, size int) ([]models.Pago, int, error) {
+	if f.listFn != nil {
+		return f.listFn(ctx, clienteID, page, size)
+	}
+	return f.pagos, f.total, f.err
+}
+
+// Delete satisface repository.PagoRepository — usado por
+// PagoHandler.EliminarPago.
+func (f *fakePagoRepo) Delete(ctx context.Context, id uuid.UUID) error {
+	if f.deleteFn != nil {
+		return f.deleteFn(ctx, id)
+	}
+	return f.err
 }
 
 // TestHandler_RepositoryFailure_Returns500 — un error mockeado del
@@ -326,7 +373,7 @@ func (f *fakePagoRepo) ListByClienteID(ctx context.Context, clienteID uuid.UUID,
 func TestHandler_RepositoryFailure_Returns500(t *testing.T) {
 	clienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
 	pagoRepo := &fakePagoRepo{err: errors.New("connection reset by peer")}
-	svc := services.NewPagoService(clienteRepo, pagoRepo)
+	svc := services.NewPagoService(clienteRepo, pagoRepo, &fakePlanRepo{})
 	h := handlers.NewPagoHandler(svc)
 	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
@@ -353,7 +400,7 @@ func TestHandler_RepositoryFailure_Returns500(t *testing.T) {
 func TestRateLimit_BlocksAfterThreshold(t *testing.T) {
 	clienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
 	pagoRepo := &fakePagoRepo{pagos: []models.Pago{}}
-	svc := services.NewPagoService(clienteRepo, pagoRepo)
+	svc := services.NewPagoService(clienteRepo, pagoRepo, &fakePlanRepo{})
 	h := handlers.NewPagoHandler(svc)
 	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
 	limiter := middleware.RateLimit(rate.Every(time.Minute), 3)
@@ -442,4 +489,344 @@ func TestCORS_NeverSetsAllowOriginWildcard(t *testing.T) {
 
 	assert.NotEqual(t, "*", recCustom.Header().Get("Access-Control-Allow-Origin"))
 	assert.Empty(t, recCustom.Header().Get("Access-Control-Allow-Credentials"))
+}
+
+// --- CRUD administrado de pagos (FEAT-010, Block 3) ---
+
+// pagoAdminDTO refleja pagoAdminResponse (handlers/pagos.go): SÍ incluye
+// cliente_id, a diferencia de pagoDTO (usado por GetHistorial más arriba en
+// este archivo).
+type pagoAdminDTO struct {
+	ID               string  `json:"id"`
+	ClienteID        string  `json:"cliente_id"`
+	PlanID           int     `json:"plan_id"`
+	Monto            float64 `json:"monto"`
+	FechaPago        string  `json:"fecha_pago"`
+	MetodoPago       string  `json:"metodo_pago"`
+	FechaVencimiento string  `json:"fecha_vencimiento"`
+}
+
+type pagoAdminSuccessDTO struct {
+	Data  pagoAdminDTO `json:"data"`
+	Total int          `json:"total"`
+}
+
+type pagoAdminListDTO struct {
+	Data  []pagoAdminDTO `json:"data"`
+	Total int            `json:"total"`
+}
+
+// newPagoAdminRouterWithFakes arma un router completo (PagoHandler ->
+// PagoService -> fakes) junto con ClienteHandler/PlanHandler mínimos, para
+// ejercitar RegistrarPago/ListarPagos/EliminarPago sin depender de Postgres
+// — mismo criterio que newPlanRouterWithFake (planes_test.go).
+func newPagoAdminRouterWithFakes(clienteRepo *fakeClienteRepo, pagoRepo *fakePagoRepo, planRepo *fakePlanRepo) *gin.Engine {
+	pagoSvc := services.NewPagoService(clienteRepo, pagoRepo, planRepo)
+	pagoHandler := handlers.NewPagoHandler(pagoSvc)
+	clienteHandler := handlers.NewClienteHandler(services.NewClienteService(&fakeClienteRepo{}))
+	planHandler := handlers.NewPlanHandler(services.NewPlanService(planRepo))
+	limiter := middleware.RateLimit(rate.Limit(30.0/60.0), 30)
+	cors := middleware.CORS([]string{"http://localhost:3000"})
+	return router.New(pagoHandler, clienteHandler, planHandler, limiter, cors)
+}
+
+// TestPagoHandler_RegistrarPago_Success — 201 con el pago creado — valida
+// AC-01.
+func TestPagoHandler_RegistrarPago_Success(t *testing.T) {
+	clienteID := uuid.New()
+	clienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: clienteID, CodigoAcceso: "AAA111"}}
+	planRepo := &fakePlanRepo{
+		findByIDFn: func(ctx context.Context, id int) (*models.Plan, error) {
+			return &models.Plan{ID: id, Nombre: "Mensual", Precio: 5000, DuracionDias: 30}, nil
+		},
+	}
+	pagoRepo := &fakePagoRepo{
+		createFn: func(ctx context.Context, pago models.Pago) (*models.Pago, error) {
+			pago.ID = uuid.New()
+			return &pago, nil
+		},
+	}
+	engine := newPagoAdminRouterWithFakes(clienteRepo, pagoRepo, planRepo)
+
+	rec := doPost(engine, "/api/v1/pagos", map[string]interface{}{
+		"cliente_id":        clienteID.String(),
+		"plan_id":           1,
+		"monto":             15000,
+		"fecha_pago":        "2026-08-23",
+		"metodo_pago":       "efectivo",
+		"fecha_vencimiento": "2026-09-23",
+	})
+
+	require.Equal(t, http.StatusCreated, rec.Code)
+
+	var body pagoAdminSuccessDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.NotEmpty(t, body.Data.ID)
+	assert.Equal(t, clienteID.String(), body.Data.ClienteID)
+	assert.Equal(t, 1, body.Data.PlanID)
+	assert.Equal(t, 15000.0, body.Data.Monto)
+	assert.Equal(t, "efectivo", body.Data.MetodoPago)
+	assert.Equal(t, "2026-08-23", body.Data.FechaPago)
+	assert.Equal(t, "2026-09-23", body.Data.FechaVencimiento)
+}
+
+// TestPagoHandler_ListarPagos_SinFiltro — 200 con todos los pagos paginados,
+// incluido cliente_id — valida AC-02.
+func TestPagoHandler_ListarPagos_SinFiltro(t *testing.T) {
+	pagos := []models.Pago{
+		{ID: uuid.New(), ClienteID: uuid.New(), PlanID: 1, Monto: 5000, FechaPago: time.Now(), MetodoPago: "efectivo", FechaVencimiento: time.Now()},
+		{ID: uuid.New(), ClienteID: uuid.New(), PlanID: 2, Monto: 8000, FechaPago: time.Now(), MetodoPago: "tarjeta", FechaVencimiento: time.Now()},
+	}
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, &fakePagoRepo{pagos: pagos, total: 2}, &fakePlanRepo{})
+
+	rec := doGet(engine, "/api/v1/pagos")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var body pagoAdminListDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, 2, body.Total)
+	require.Len(t, body.Data, 2)
+	for _, p := range body.Data {
+		assert.NotEmpty(t, p.ClienteID, "el listado administrado sí expone cliente_id")
+	}
+}
+
+// TestPagoHandler_ListarPagos_ConFiltroClienteID — el handler reenvía
+// cliente_id al service/repositorio como filtro — valida AC-03.
+func TestPagoHandler_ListarPagos_ConFiltroClienteID(t *testing.T) {
+	clienteID := uuid.New()
+	var received *uuid.UUID
+	pagoRepo := &fakePagoRepo{
+		listFn: func(ctx context.Context, clienteIDArg *uuid.UUID, page, size int) ([]models.Pago, int, error) {
+			received = clienteIDArg
+			return []models.Pago{
+				{ID: uuid.New(), ClienteID: clienteID, PlanID: 1, Monto: 5000, FechaPago: time.Now(), MetodoPago: "efectivo", FechaVencimiento: time.Now()},
+			}, 1, nil
+		},
+	}
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, pagoRepo, &fakePlanRepo{})
+
+	rec := doGet(engine, "/api/v1/pagos?cliente_id="+clienteID.String())
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.NotNil(t, received, "el handler debe reenviar cliente_id al repositorio")
+	assert.Equal(t, clienteID, *received)
+
+	var body pagoAdminListDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, 1, body.Total)
+	require.Len(t, body.Data, 1)
+	assert.Equal(t, clienteID.String(), body.Data[0].ClienteID)
+}
+
+// TestPagoHandler_EliminarPago_Success — 200 — valida AC-04.
+func TestPagoHandler_EliminarPago_Success(t *testing.T) {
+	callCount := 0
+	pagoRepo := &fakePagoRepo{
+		deleteFn: func(ctx context.Context, id uuid.UUID) error {
+			callCount++
+			return nil
+		},
+	}
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, pagoRepo, &fakePlanRepo{})
+
+	rec := doDelete(engine, "/api/v1/pagos/"+uuid.New().String())
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, 1, callCount)
+}
+
+// TestPagoHandler_RegistrarPago_ClienteInexistente_Returns400 — 400
+// VALIDATION_ERROR (no 404) — valida AC-05: excepción de mapeo HTTP
+// documentada en el spec (Block 3).
+func TestPagoHandler_RegistrarPago_ClienteInexistente_Returns400(t *testing.T) {
+	clienteRepo := &fakeClienteRepo{err: repository.ErrClienteNotFound}
+	planRepo := &fakePlanRepo{
+		findByIDFn: func(ctx context.Context, id int) (*models.Plan, error) {
+			return &models.Plan{ID: id}, nil
+		},
+	}
+	engine := newPagoAdminRouterWithFakes(clienteRepo, &fakePagoRepo{}, planRepo)
+
+	rec := doPost(engine, "/api/v1/pagos", map[string]interface{}{
+		"cliente_id":        uuid.New().String(),
+		"plan_id":           1,
+		"monto":             15000,
+		"fecha_pago":        "2026-08-23",
+		"metodo_pago":       "efectivo",
+		"fecha_vencimiento": "2026-09-23",
+	})
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "VALIDATION_ERROR", body.Error.Code)
+}
+
+// TestPagoHandler_RegistrarPago_PlanInexistente_Returns400 — 400
+// VALIDATION_ERROR (no 404) — valida AC-06: misma excepción de mapeo que
+// AC-05, para el plan_id.
+func TestPagoHandler_RegistrarPago_PlanInexistente_Returns400(t *testing.T) {
+	clienteRepo := &fakeClienteRepo{cliente: &models.Cliente{ID: uuid.New(), CodigoAcceso: "AAA111"}}
+	planRepo := &fakePlanRepo{
+		findByIDFn: func(ctx context.Context, id int) (*models.Plan, error) {
+			return nil, repository.ErrPlanNotFound
+		},
+	}
+	engine := newPagoAdminRouterWithFakes(clienteRepo, &fakePagoRepo{}, planRepo)
+
+	rec := doPost(engine, "/api/v1/pagos", map[string]interface{}{
+		"cliente_id":        uuid.New().String(),
+		"plan_id":           999,
+		"monto":             15000,
+		"fecha_pago":        "2026-08-23",
+		"metodo_pago":       "efectivo",
+		"fecha_vencimiento": "2026-09-23",
+	})
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "VALIDATION_ERROR", body.Error.Code)
+}
+
+// TestPagoHandler_EliminarPago_NotFound — 404 PAGO_NOT_FOUND — valida AC-07.
+func TestPagoHandler_EliminarPago_NotFound(t *testing.T) {
+	pagoRepo := &fakePagoRepo{
+		deleteFn: func(ctx context.Context, id uuid.UUID) error {
+			return repository.ErrPagoNotFound
+		},
+	}
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, pagoRepo, &fakePlanRepo{})
+
+	rec := doDelete(engine, "/api/v1/pagos/"+uuid.New().String())
+
+	require.Equal(t, http.StatusNotFound, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "PAGO_NOT_FOUND", body.Error.Code)
+}
+
+// TestPagoHandler_EliminarPago_IDInvalido — 400, id no parseable como UUID —
+// mismo patrón que TestPlanHandler_EliminarPlan_IDInvalido (planes_test.go).
+func TestPagoHandler_EliminarPago_IDInvalido(t *testing.T) {
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, &fakePagoRepo{}, &fakePlanRepo{})
+
+	rec := doDelete(engine, "/api/v1/pagos/no-es-un-uuid")
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "VALIDATION_ERROR", body.Error.Code)
+}
+
+// TestPagoHandler_EliminarPago_RepositoryFailure_Returns500 — un error
+// genérico (no-sentinel) del repositorio se traduce en 500 INTERNAL_ERROR sin
+// filtrar el detalle interno en el body — mismo patrón que
+// TestPlanHandler_RepositoryFailure_Returns500 (planes_test.go).
+func TestPagoHandler_EliminarPago_RepositoryFailure_Returns500(t *testing.T) {
+	pagoRepo := &fakePagoRepo{
+		deleteFn: func(ctx context.Context, id uuid.UUID) error {
+			return errors.New("connection reset by peer")
+		},
+	}
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, pagoRepo, &fakePlanRepo{})
+
+	rec := doDelete(engine, "/api/v1/pagos/"+uuid.New().String())
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var body errorDTO
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "INTERNAL_ERROR", body.Error.Code)
+	assert.NotContains(t, body.Error.Message, "connection reset by peer",
+		"el mensaje de error no debe filtrar el detalle interno")
+}
+
+// TestPagoHandler_RegistrarPago_InvalidData_Returns400 — monto<=0,
+// metodo_pago fuera del whitelist, o fechas ausentes/mal formadas -> 400
+// VALIDATION_ERROR sin llegar al service — valida AC-08 completo (el PRD
+// exige cubrir tanto la ausencia como el formato inválido de las fechas).
+func TestPagoHandler_RegistrarPago_InvalidData_Returns400(t *testing.T) {
+	engine := newPagoAdminRouterWithFakes(&fakeClienteRepo{}, &fakePagoRepo{}, &fakePlanRepo{})
+
+	base := map[string]interface{}{
+		"cliente_id":        uuid.New().String(),
+		"plan_id":           1,
+		"monto":             15000,
+		"fecha_pago":        "2026-08-23",
+		"metodo_pago":       "efectivo",
+		"fecha_vencimiento": "2026-09-23",
+	}
+
+	cases := map[string]map[string]interface{}{
+		"monto <= 0":                    withOverride(base, "monto", 0),
+		"metodo_pago inválido":          withOverride(base, "metodo_pago", "cheque"),
+		"fecha_pago ausente":            withoutKey(base, "fecha_pago"),
+		"fecha_pago mal formada":        withOverride(base, "fecha_pago", "23-08-2026"),
+		"fecha_vencimiento mal formada": withOverride(base, "fecha_vencimiento", "no-es-una-fecha"),
+	}
+
+	for name, payload := range cases {
+		t.Run(name, func(t *testing.T) {
+			rec := doPost(engine, "/api/v1/pagos", payload)
+
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+
+			var body errorDTO
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+			assert.Equal(t, "VALIDATION_ERROR", body.Error.Code)
+		})
+	}
+}
+
+// withOverride/withoutKey construyen variantes del payload base sin mutar el
+// original — evitan que los subtests de la tabla de arriba interfieran entre
+// sí.
+func withOverride(base map[string]interface{}, key string, value interface{}) map[string]interface{} {
+	out := make(map[string]interface{}, len(base))
+	for k, v := range base {
+		out[k] = v
+	}
+	out[key] = value
+	return out
+}
+
+func withoutKey(base map[string]interface{}, key string) map[string]interface{} {
+	out := make(map[string]interface{}, len(base))
+	for k, v := range base {
+		if k == key {
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+// TestHandler_SocioContract_NeverIncludesClienteID — regresión explícita de
+// AC-11: el JSON crudo de GET /socios/:codigo_acceso/pagos nunca trae la
+// clave cliente_id, ni siquiera tras agregar pagoAdminResponse en este
+// bloque — mismo criterio que TestGetPerfil_Success_NoIDField (clientes_test.go).
+func TestHandler_SocioContract_NeverIncludesClienteID(t *testing.T) {
+	engine := newIntegrationRouter()
+
+	rec := doGet(engine, "/api/v1/socios/AAA111/pagos")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var raw map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &raw))
+	var items []map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw["data"], &items))
+	require.NotEmpty(t, items)
+
+	for _, item := range items {
+		_, hasClienteID := item["cliente_id"]
+		assert.False(t, hasClienteID, "pagoResponse (contrato del socio, FEAT-001) no debe incluir cliente_id")
+	}
 }
