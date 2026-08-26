@@ -69,8 +69,11 @@ export type ListarClientesResult =
   | { kind: 'ok'; data: Cliente[]; total: number }
   | { kind: 'error' }
 
-export async function listarClientes(page: number): Promise<ListarClientesResult> {
-  const url = `${baseUrl()}?page=${page}&size=${PAGE_SIZE}`
+export async function listarClientes(
+  page: number,
+  size: number = PAGE_SIZE,
+): Promise<ListarClientesResult> {
+  const url = `${baseUrl()}?page=${page}&size=${size}`
 
   try {
     const response = await fetch(url)
