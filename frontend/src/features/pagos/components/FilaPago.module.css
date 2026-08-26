@@ -1,0 +1,59 @@
+/* Fila de tabla de solo lectura (sin modo edición — el backend de FEAT-010 no
+ * expone actualización de pagos). Mismo lenguaje visual que
+ * planes/FilaPlan.module.css. */
+
+.row {
+  background: var(--color-surface);
+}
+
+.row:nth-child(even) {
+  background: var(--color-canvas);
+}
+
+.td {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-sm);
+  color: var(--color-ink);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.errorInline {
+  font-size: var(--font-size-xs);
+  color: var(--color-state-error);
+  background: var(--color-state-error-bg);
+  border-left: 3px solid var(--color-state-error);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.button {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--color-primary-contrast);
+  background: var(--color-primary);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-primary-hover);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

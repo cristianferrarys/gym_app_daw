@@ -189,12 +189,15 @@ export function usePagos() {
       }
 
       if (result.kind === 'not_found') {
-        // El pago ya no existe en el backend: se quita de la tabla local sin
-        // mostrar error, mismo criterio que `usePlanes.eliminar`.
-        setPagosState((prev) => ({
-          ...prev,
-          pagos: prev.pagos.filter((p) => p.id !== id),
-        }))
+        // A diferencia de `usePlanes.eliminar`, acá NO se filtra `pagos` de
+        // forma síncrona: `FilaPago` reacciona al mismo resultado seteando su
+        // propio estado `noEncontrado` para mostrar "Este pago ya no existe".
+        // Si ambos setState (este y el de FilaPago) se procesaran en el mismo
+        // batch, la fila se desmontaría antes de poder pintar el mensaje —
+        // bug encontrado por module-verifier en FEAT-011. El pago sale de la
+        // lista únicamente vía el refetch real que dispara `onRefrescar`
+        // (FilaPago → PagosView.cargarPagina), una vez que el usuario ya vio
+        // el mensaje.
         return { ok: false, message: 'not_found' }
       }
 

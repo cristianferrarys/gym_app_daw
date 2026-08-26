@@ -184,7 +184,7 @@ describe('usePagos', () => {
     expect(listarPagosMock).toHaveBeenCalledWith(2, undefined)
   })
 
-  it('eliminar quita el pago de la tabla local sin mostrar error cuando eliminarPago resuelve not_found, mismo criterio que usePlanes.eliminar', async () => {
+  it('eliminar NO modifica el array pagos cuando eliminarPago resuelve not_found — deja que FilaPago/onRefrescar decidan (regresión FEAT-011)', async () => {
     const listarPagosMock = vi
       .spyOn(pagosApi, 'listarPagos')
       .mockResolvedValue({ kind: 'ok', data: [pago], total: 1 })
@@ -204,7 +204,12 @@ describe('usePagos', () => {
     })
 
     expect(resultado).toEqual({ ok: false, message: 'not_found' })
-    expect(result.current.pagos).toEqual([])
+    // A diferencia de usePlanes.eliminar: acá el hook NO filtra `pagos` en la
+    // rama not_found, porque FilaPago (Block 3) reacciona al mismo resultado
+    // mostrando "Este pago ya no existe" — si el hook ya lo hubiera sacado del
+    // array, la fila se desmontaría antes de pintar el mensaje.
+    expect(result.current.pagos).toEqual([pago])
+    expect(result.current.total).toBe(1)
     expect(result.current.error).toBeNull()
     expect(listarPagosMock).not.toHaveBeenCalled()
   })

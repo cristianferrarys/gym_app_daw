@@ -1,0 +1,75 @@
+/* Contenedor de la vista, mismo patrón que
+ * planes/PlanesView.module.css: lienzo de página + banner de estado usando
+ * los tokens semánticos de tokens.css. */
+
+.page {
+  font-family: var(--font-family-base);
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  min-height: 100vh;
+  padding: var(--space-8) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.status {
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-sm);
+  border-left: 4px solid transparent;
+}
+
+.statusError {
+  composes: status;
+  color: var(--color-state-error);
+  background: var(--color-state-error-bg);
+  border-left-color: var(--color-state-error);
+}
+
+.filtro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 320px;
+}
+
+.filtroLabel {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+.filtroSelect {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-base);
+  color: var(--color-ink);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+  cursor: pointer;
+}
+
+.filtroSelect:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.resultsSummary {
+  font-size: var(--font-size-sm);
+  color: var(--color-ink-muted);
+  margin: 0;
+}
