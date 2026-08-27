@@ -40,6 +40,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   opcional por `cliente_id`, y elimine un pago. `pagos.plan_id` gana la FK a `planes` que quedó
   pendiente desde FEAT-008 (cierra el riesgo R-05 de ese threat model): eliminar un plan con pagos
   asociados responde 409 en vez de romper la integridad referencial. Sin dependencias nuevas.
+- FEAT-011: vista de frontend para pagos administrados (RF-15, RF-16, RF-17), consumiendo la API
+  que expuso FEAT-010. El administrador registra un pago eligiendo cliente y plan desde selects
+  (sin preselección automática, por decisión explícita, para evitar registrar un pago contra el
+  cliente equivocado), lista los pagos paginados con filtro opcional por cliente, y elimina un
+  pago con confirmación previa. `App.tsx` gana un cuarto tab "Pagos" junto a historial, clientes y
+  planes. Sin dependencias nuevas.
 
 ### Changed
 

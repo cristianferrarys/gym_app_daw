@@ -90,6 +90,27 @@ describe('listarClientes', () => {
     expect(calledUrl).toContain('size=20')
   })
 
+  it('sin segundo argumento sigue enviando size=20 — regresión de FEAT-006/007', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [], total: 0 }, 200))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await listarClientes(1)
+
+    const calledUrl = fetchMock.mock.calls[0][0] as string
+    expect(calledUrl).toContain('size=20')
+  })
+
+  it('con un segundo argumento explícito envía ese size en la URL — valida NFR-06 (FEAT-011)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [], total: 0 }, 200))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await listarClientes(1, 100)
+
+    const calledUrl = fetchMock.mock.calls[0][0] as string
+    expect(calledUrl).toContain('page=1')
+    expect(calledUrl).toContain('size=100')
+  })
+
   it('devuelve {kind:"error"} en 500 y en fallo de red', async () => {
     const fetchMock500 = vi.fn().mockResolvedValue(jsonResponse({}, 500))
     vi.stubGlobal('fetch', fetchMock500)

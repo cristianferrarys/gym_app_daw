@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as clientesApi from './features/clientes/api/clientes'
 import * as planesApi from './features/planes/api/planes'
+import * as pagosApi from './features/pagos/api/pagos'
 import App from './App'
 
 // `ClientesView` dispara `cargar(1)` al montarse (spec Block 3), así que
@@ -27,6 +28,43 @@ describe('App', () => {
     expect(screen.getByLabelText(/código de acceso/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /dar de alta/i })).not.toBeInTheDocument()
     expect(listarSpy).not.toHaveBeenCalled()
+  })
+
+  it('el botón "Pagos" tiene aria-pressed="true" cuando el tab está activo y "false" en los demás casos', async () => {
+    vi.spyOn(clientesApi, 'listarClientes').mockResolvedValue({ kind: 'ok', data: [], total: 0 })
+    vi.spyOn(planesApi, 'listarPlanes').mockResolvedValue({ kind: 'ok', data: [], total: 0 })
+    vi.spyOn(pagosApi, 'listarPagos').mockResolvedValue({ kind: 'ok', data: [], total: 0 })
+
+    const user = userEvent.setup()
+    render(<App />)
+
+    const tabPagos = screen.getByRole('button', { name: /historial de pagos/i })
+    const tabPagosAdmin = screen.getByRole('button', { name: /^pagos$/i })
+    const tabClientes = screen.getByRole('button', { name: /^clientes$/i })
+
+    expect(tabPagosAdmin).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(tabPagosAdmin)
+
+    expect(tabPagosAdmin).toHaveAttribute('aria-pressed', 'true')
+    expect(tabPagos).toHaveAttribute('aria-pressed', 'false')
+    expect(tabClientes).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('click en el tab "Pagos" desmonta la vista activa (Historial de pagos) y monta PagosView', async () => {
+    vi.spyOn(clientesApi, 'listarClientes').mockResolvedValue({ kind: 'ok', data: [], total: 0 })
+    vi.spyOn(planesApi, 'listarPlanes').mockResolvedValue({ kind: 'ok', data: [], total: 0 })
+    vi.spyOn(pagosApi, 'listarPagos').mockResolvedValue({ kind: 'ok', data: [], total: 0 })
+
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: /^pagos$/i }))
+
+    expect(screen.queryByLabelText(/código de acceso/i)).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /registrar pago/i })).toBeInTheDocument(),
+    )
   })
 
   it('click en el tab "Clientes" desmonta HistorialPagosView y monta ClientesView', async () => {
